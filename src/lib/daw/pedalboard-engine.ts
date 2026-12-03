@@ -493,11 +493,7 @@ function makePedalUnit(ctx: BaseAudioContext, pedalId: PedalId): PedalUnit {
       smooth(presence.gain, -5 + value(pedal, "presence", 0.46) * 12, now);
       smooth(level.gain, 0.5 + value(pedal, "level", 0.68) * 1.4, now);
     };
-<<<<<<< HEAD
-  } else {
-=======
   } else if (pedalId === "total-tremolo") {
->>>>>>> 8954275 (Pedalboard faces and globals.css updates)
     const tremolo = ctx.createGain();
     tremolo.gain.value = 1;
     effectInput.connect(tremolo).connect(effectOutput);
@@ -529,12 +525,7 @@ function makePedalUnit(ctx: BaseAudioContext, pedalId: PedalId): PedalUnit {
     effect: (pedal, time) => {
       configureEffect(pedal, time);
       const definition = PEDAL_BY_ID[pedal.pedalId];
-<<<<<<< HEAD
-      const mixControl = definition.controls.find((control) => control.id === "mix") ??
-        definition.controls.find((control) => control.id === "intensity");
-=======
       const mixControl = pedalMixControl(definition.id, definition.controls);
->>>>>>> 8954275 (Pedalboard faces and globals.css updates)
       if (!pedal.enabled) {
         smooth(dry.gain, 1, time);
         smooth(wet.gain, 0, time);
@@ -596,12 +587,7 @@ export class PedalboardProcessor {
       const pedal = pedals[index];
       if (!pedal) return [];
       const definition = PEDAL_BY_ID[pedal.pedalId];
-<<<<<<< HEAD
-      const mixControl = definition.controls.find((control) => control.id === "mix") ??
-        definition.controls.find((control) => control.id === "intensity");
-=======
       const mixControl = pedalMixControl(definition.id, definition.controls);
->>>>>>> 8954275 (Pedalboard faces and globals.css updates)
       const controls = unit.automation.map((binding) => ({
         parameterId: `pedal:${pedal.id}:${binding.controlId}`,
         parameter: binding.parameter,

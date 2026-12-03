@@ -46,6 +46,13 @@ const FOUR_KNOB_ROW = [
   { x: 61, y: 33.4 },
   { x: 85, y: 33.4 },
 ];
+const FIVE_KNOB_LAYOUT = [
+  { x: 18, y: 33.4 },
+  { x: 50, y: 33.4 },
+  { x: 82, y: 33.4 },
+  { x: 32, y: 56 },
+  { x: 68, y: 56 },
+];
 const TILT_EQ_KNOB_ROW = [
   { x: 19, y: 33.4 },
   { x: 50, y: 33.4 },
@@ -56,7 +63,7 @@ const PEDAL_KNOB_POSITIONS: Record<PedalId, { x: number; y: number }[]> = {
   "vintage-drive": THREE_KNOB_ROW,
   "retro-chorus": FOUR_KNOB_ROW,
   "phase-tripper": FOUR_KNOB_ROW,
-  "blue-echo": FOUR_KNOB_ROW,
+  "blue-echo": FIVE_KNOB_LAYOUT,
   "spring-box": OFFSET_THREE_KNOB_ROW,
   "auto-funk": OFFSET_THREE_KNOB_ROW,
   "total-tremolo": THREE_KNOB_ROW,
@@ -145,7 +152,6 @@ function PedalboardWorkspace({
     next.splice(index, 0, createPedalInstance(pedalId));
     if (!track) return;
     commit();
-<<<<<<< HEAD
     const plugins = track.audioPlugins ?? [];
     const existingSlot = plugins.find((plugin) => plugin.pluginId === "pedalboard");
     updateTrack(track.id, {
@@ -155,18 +161,6 @@ function PedalboardWorkspace({
             plugin.id === existingSlot.id ? { ...plugin, enabled: true } : plugin,
           )
         : [...plugins, { id: uid(), pluginId: "pedalboard", enabled: true, params: {} }],
-=======
-    updateTrack(track.id, {
-      pedalboard: next,
-      ...(slot
-        ? {}
-        : {
-            audioPlugins: [
-              ...(track.audioPlugins ?? []),
-              { id: uid(), pluginId: "pedalboard", enabled: true, params: {} },
-            ],
-          }),
->>>>>>> 8954275 (Pedalboard faces and globals.css updates)
     }, false);
   };
 
