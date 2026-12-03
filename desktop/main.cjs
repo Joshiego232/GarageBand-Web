@@ -6,7 +6,10 @@ const net = require("node:net");
 const path = require("node:path");
 
 if (process.platform === "linux") {
-  app.commandLine.appendSwitch("ozone-platform", "x11");
+  // Do not force an Ozone backend here. Electron selects X11/Wayland before
+  // this main-process script runs. In ChromeOS Crostini, forcing X11 can leave
+  // the BrowserWindow invisible even though the local Next.js server starts.
+  // Let Electron auto-detect the active desktop session instead.
   app.commandLine.appendSwitch("disable-gpu");
   app.commandLine.appendSwitch("disable-dev-shm-usage");
 }
