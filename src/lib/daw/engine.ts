@@ -47,7 +47,11 @@ import { AutomationEngine, automationEngine, automationValueAt } from "./Automat
 
 const LOOKAHEAD_SEC = 0.18;
 const TICK_INTERVAL_MS = 40;
-const MASTER_OUTPUT_TRIM = 1.5;
+// Shared playback/export makeup gain. Increased from 1.5x to 2.4x (+4.1 dB)
+// to bring instrument and imported-audio playback up across web and desktop
+// builds. The master dynamics stage immediately downstream continues to
+// control peaks, while the user's master fader remains the main level control.
+const MASTER_OUTPUT_TRIM = 2.4;
 const MAX_STORED_AUDIO_BUFFERS = 32;
 
 interface TrackNodes {
