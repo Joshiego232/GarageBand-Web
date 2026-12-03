@@ -1,3 +1,4 @@
+# Packages macOS builds for Intel x64 and Apple silicon arm64.
 name: Desktop Installers
 
 on:
