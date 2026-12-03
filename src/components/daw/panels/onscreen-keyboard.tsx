@@ -118,12 +118,12 @@ export function OnscreenKeyboard() {
   const [arpPattern, setArpPattern] = useState<ArpPattern>("up");
   const [midiOpen, setMidiOpen] = useState(false);
   const [floating, setFloating] = useState(false);
-  const [dockedHeight, setDockedHeight] = useState(360);
+  const [dockedHeight, setDockedHeight] = useState(320);
   const [windowRect, setWindowRect] = useState<WindowRect>({
     left: 32,
     top: 72,
     width: 720,
-    height: 340,
+    height: 360,
   });
   const keyScrollRef = useRef<HTMLDivElement>(null);
   const dragStart = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
@@ -584,7 +584,7 @@ export function OnscreenKeyboard() {
       return {
         ...rect,
         width: Math.max(Math.min(480, availableWidth), Math.min(availableWidth, width)),
-        height: Math.max(Math.min(240, availableHeight), Math.min(availableHeight, height)),
+        height: Math.max(Math.min(300, availableHeight), Math.min(availableHeight, height)),
       };
     });
   };
@@ -637,7 +637,7 @@ export function OnscreenKeyboard() {
           <ResizeHandle
             axis="horizontal"
             value={dockedHeight}
-            min={250}
+            min={260}
             max={800}
             label="Resize performance keyboard height"
             onChange={setDockedHeight}
@@ -649,7 +649,7 @@ export function OnscreenKeyboard() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2, ease: "easeOut" }}
           aria-label="On-screen performance keyboard"
-          className="pointer-events-auto relative flex h-full min-h-0 w-full flex-col overflow-auto rounded-md border border-[#55535a] bg-gradient-to-b from-[#34343a] via-[#242428] to-[#19191c] p-3 text-zinc-200 shadow-[0_-8px_24px_rgba(0,0,0,.32),inset_0_1px_0_rgba(255,255,255,.1)]"
+          className="pointer-events-auto relative flex h-full min-h-0 w-full flex-col overflow-hidden rounded-md border border-[#55535a] bg-gradient-to-b from-[#34343a] via-[#242428] to-[#19191c] p-2 text-zinc-200 shadow-[0_-8px_24px_rgba(0,0,0,.32),inset_0_1px_0_rgba(255,255,255,.1)]"
           onPointerDown={beginScrollPointer}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
@@ -660,7 +660,7 @@ export function OnscreenKeyboard() {
 
           <header
             className={cn(
-              "relative mb-2 flex flex-wrap items-center gap-2 border-b border-black/40 pb-2",
+              "relative mb-1 flex flex-wrap items-center gap-1.5 border-b border-black/40 pb-1.5",
               floating && "touch-none cursor-grab active:cursor-grabbing",
             )}
             onPointerDown={beginWindowDrag}
@@ -669,11 +669,11 @@ export function OnscreenKeyboard() {
             onPointerCancel={endWindowDrag}
           >
             <div className="flex items-center gap-2">
-              <span className="flex size-7 items-center justify-center rounded-md border border-[#ffb648]/25 bg-[#ffb648]/10 text-[#ffca78]">
-                <Music2 size={15} />
+              <span className="flex size-6 items-center justify-center rounded-md border border-[#ffb648]/25 bg-[#ffb648]/10 text-[#ffca78]">
+                <Music2 size={13} />
               </span>
               <div>
-                <h2 className="text-[11px] font-semibold uppercase tracking-[.16em] text-zinc-100">
+                <h2 className="text-[10px] font-semibold uppercase tracking-[.16em] text-zinc-100">
                   Performance Keyboard
                 </h2>
                 <p className="text-[9px] text-zinc-500">
@@ -740,14 +740,14 @@ export function OnscreenKeyboard() {
                 type="button"
                 aria-label="Close performance keyboard"
                 onClick={() => togglePanel("keyboard")}
-                className="ml-1 flex size-7 items-center justify-center rounded text-zinc-500 hover:bg-white/5 hover:text-zinc-100"
+                className="ml-1 flex size-6 items-center justify-center rounded text-zinc-500 hover:bg-white/5 hover:text-zinc-100"
               >
-                <X size={14} />
+                <X size={13} />
               </button>
             </div>
           </header>
 
-          <div className="relative flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-black/40 pb-2">
+          <div className="relative flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-black/40 pb-1.5">
             <div className="flex items-center gap-1">
               <span className="mr-1 text-[8px] font-semibold uppercase tracking-wider text-zinc-500">Octave</span>
               <button
@@ -849,7 +849,7 @@ export function OnscreenKeyboard() {
             <button
               type="button"
               onClick={() => setMidiOpen(true)}
-              className="ml-auto flex h-7 items-center gap-1.5 rounded border border-[#8c75c8]/40 bg-[#8c75c8]/10 px-2 text-[9px] text-[#c1a9f5] hover:bg-[#8c75c8]/20"
+              className="ml-auto flex h-6 items-center gap-1 rounded border border-[#8c75c8]/40 bg-[#8c75c8]/10 px-1.5 text-[8px] text-[#c1a9f5] hover:bg-[#8c75c8]/20"
             >
               <AudioLines size={12} />
               MIDI
@@ -858,7 +858,7 @@ export function OnscreenKeyboard() {
 
           <InstrumentControls track={selectedTrack} />
 
-          <div className="mt-2 flex min-h-0 flex-1 items-stretch gap-2">
+          <div className="mt-1 flex min-h-0 flex-1 items-stretch gap-2">
             <div
               ref={keyScrollRef}
               className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden rounded-md border border-black/50 bg-[#171719] p-1.5 [scrollbar-color:#55545a_#202024] [scrollbar-width:thin]"
@@ -928,7 +928,7 @@ export function OnscreenKeyboard() {
               )}
             </div>
           </div>
-          <footer className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[8px] text-zinc-600">
+          <footer className="mt-1 flex shrink-0 flex-wrap items-center justify-between gap-1 text-[8px] text-zinc-600">
             <span>
               {scaleLock
                 ? `${rootNames[root]} ${scale.name} · non-scale keys hidden`
@@ -990,7 +990,7 @@ function ControlButton({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "flex h-7 items-center gap-1.5 rounded border px-2 text-[9px] transition-colors",
+        "flex h-6 items-center gap-1 rounded border px-1.5 text-[8px] transition-colors",
         active
           ? "border-[#ffb648]/40 bg-[#ffb648]/10 text-[#ffd08a]"
           : "border-black/40 bg-[#242428] text-zinc-400 hover:bg-[#34343a] hover:text-zinc-200",
@@ -1047,9 +1047,9 @@ function InstrumentControls({ track }: { track: Track | null }) {
   return (
     <section
       aria-label="Instrument Controls"
-      className="mb-2 rounded-xl border border-white/10 bg-black/70 px-3 py-2.5 shadow-[inset_0_1px_rgba(255,255,255,.04)]"
+      className="mb-1 shrink-0 rounded-lg border border-white/10 bg-black/70 px-2 py-1.5 shadow-[inset_0_1px_rgba(255,255,255,.04)]"
     >
-      <h3 className="mb-2 text-[13px] font-semibold text-zinc-100">Instrument Controls</h3>
+      <h3 className="sr-only">Instrument Controls</h3>
       <div className="grid grid-cols-6 gap-1">
         <InstrumentDial
           label="Compression"
@@ -1172,7 +1172,7 @@ function InstrumentDial({
   const activeAngle = normalized * 270;
 
   return (
-    <div className="flex min-w-0 flex-col items-center gap-1">
+    <div className="flex min-w-0 flex-col items-center gap-0.5">
       <button
         type="button"
         role="slider"
@@ -1212,7 +1212,7 @@ function InstrumentDial({
           event.currentTarget.releasePointerCapture(event.pointerId);
         }}
         onKeyDown={updateByKey}
-        className="relative flex size-[52px] shrink-0 items-center justify-center rounded-full p-[4px] shadow-[0_3px_8px_rgba(0,0,0,.65)] transition-[filter] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb648]/60 disabled:cursor-not-allowed disabled:opacity-40"
+        className="relative flex size-[36px] shrink-0 items-center justify-center rounded-full p-[3px] shadow-[0_2px_5px_rgba(0,0,0,.65)] transition-[filter] hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb648]/60 disabled:cursor-not-allowed disabled:opacity-40"
         style={{
           background: `conic-gradient(from 225deg, #ffb648 0deg ${activeAngle}deg, #52525b ${activeAngle}deg 270deg, transparent 270deg 360deg)`,
         }}
@@ -1221,14 +1221,14 @@ function InstrumentDial({
           <span className="absolute inset-[5px] rounded-full border border-white/10 bg-[repeating-conic-gradient(rgba(255,255,255,.025)_0deg_3deg,rgba(0,0,0,.08)_3deg_6deg),radial-gradient(circle_at_35%_25%,#3e3e44,#17171a_75%)] shadow-[inset_0_1px_2px_rgba(255,255,255,.12),0_1px_2px_rgba(0,0,0,.7)]" />
           <span
             aria-hidden="true"
-            className="absolute top-[4px] left-1/2 h-[13px] w-[2px] -translate-x-1/2 rounded-full bg-[#ffe0a6] shadow-[0_0_4px_#ffb648]"
-            style={{ transform: `translateX(-50%) rotate(${angle}deg)`, transformOrigin: "50% 18px" }}
+            className="absolute top-[3px] left-1/2 h-[9px] w-[2px] -translate-x-1/2 rounded-full bg-[#ffe0a6] shadow-[0_0_4px_#ffb648]"
+            style={{ transform: `translateX(-50%) rotate(${angle}deg)`, transformOrigin: "50% 14px" }}
           />
         </span>
       </button>
-      <span className="truncate text-center text-[10px] font-medium leading-tight text-zinc-100">{label}</span>
-      <span className="text-center text-[10px] leading-tight tabular-nums text-[#ffcf7e]">{format(value)}</span>
-      <span className="text-center text-[9px] leading-tight text-zinc-500">{range}</span>
+      <span className="truncate text-center text-[8px] font-medium leading-tight text-zinc-100">{label}</span>
+      <span className="text-center text-[9px] leading-tight tabular-nums text-[#ffcf7e]">{format(value)}</span>
+      <span className="sr-only">{range}</span>
     </div>
   );
 }
