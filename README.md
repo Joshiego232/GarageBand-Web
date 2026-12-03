@@ -97,6 +97,19 @@ The instrument library supports text search, categories, favorites and recently 
 
 The source contains the core DAW workflows listed above. Browser/device support varies for microphone access, MIDI devices and audio codecs. Cloud authentication and multi-user cloud sync are not implemented. For the exact current state of any feature, prefer the implementation and tests over roadmap language.
 
+## macOS desktop installer
+
+The macOS desktop edition is built from the same latest DAW source using Electron. GitHub Actions produces separate packages for Intel Macs (x64) and Apple silicon Macs (arm64).
+
+To download the latest build:
+
+1. Open the repository's **Actions** tab.
+2. Select **Desktop Installers** and open the newest successful run on the `fix/ci-build` branch.
+3. Download `GarageBand-macOS-arm64` for Apple silicon or `GarageBand-macOS-x64` for Intel.
+4. Open the `.dmg` and drag **GarageBand Web Studio** into **Applications**. The accompanying `.zip` contains the same app bundle.
+
+These builds are not signed or notarized with an Apple Developer ID. macOS may show a Gatekeeper warning the first time the app is opened. Only open the app if you trust the repository and the downloaded artifact; Control-click the app in Applications and choose **Open** to approve an unsigned build.
+
 ## Windows desktop installer
 
 The Windows desktop edition is packaged from this same web/DAW source, so the desktop app includes the current instrument library, plugin artwork, pedalboard and performance updates.

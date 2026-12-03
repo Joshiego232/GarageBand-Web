@@ -54,6 +54,45 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  macos:
+    name: macOS ${{ matrix.arch }} installer
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26-intel
+            arch: x64
+          - runner: macos-26
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install project dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install desktop packaging tools
+        run: npm install --no-save --no-package-lock --no-audit --no-fund electron@45.3.3 electron-builder@26.18.0
+      - name: Verify project
+        run: |
+          npm run lint
+          npm run test:daw
+          npm run typecheck
+      - name: Build standalone studio and macOS app packages
+        run: |
+          npm run build
+          npx electron-builder --mac dmg zip --${{ matrix.arch }} --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GarageBand-macOS-${{ matrix.arch }}
+          path: |
+            release/*.dmg
+            release/*.zip
+          if-no-files-found: error
+          retention-days: 30
+
   linux:
     name: Linux Debian ${{ matrix.arch }} installer
     strategy:

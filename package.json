@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test:daw": "node scripts/verify-daw.mjs",
     "desktop:build:windows": "electron-builder --win nsis --x64 --publish never",
-    "desktop:build:linux": "electron-builder --linux deb --x64 --publish never"
+    "desktop:build:linux": "electron-builder --linux deb --x64 --publish never",
+    "desktop:build:mac": "electron-builder --mac dmg zip --publish never"
   },
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",
@@ -140,6 +141,15 @@
         "libxss1",
         "libxtst6"
       ]
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.music",
+      "artifactName": "GarageBand-Web-Studio-${version}-${arch}.${ext}",
+      "identity": null
     }
   }
 }

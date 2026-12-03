@@ -8,7 +8,7 @@ import { PPQ, uid } from "./types";
 
 const isMidiFile = (file: File) => /\.(mid|midi)$/i.test(file.name);
 
-export async function importMidiFiles(files: File[], startTick = 0): Promise<void> {
+export async function importMidiFiles(files: File[], startTick = 0, targetTrackId?: string): Promise<void> {
   for (const file of files) {
     if (!isMidiFile(file)) {
       toast.error(`"${file.name}" is not a MIDI file`);
@@ -67,12 +67,23 @@ export async function importMidiFiles(files: File[], startTick = 0): Promise<voi
         });
       });
 
-      st.addTracks(importedTracks.map(({ partial }) => partial));
-      const tracks = useDAW.getState().project.tracks.slice(-importedTracks.length);
-      st.addRegions(importedTracks.map(({ region }, index) => ({
-        ...region,
-        trackId: tracks[index].id,
-      })));
+      const targetTrack = targetTrackId
+        ? project.tracks.find((track) => track.id === targetTrackId && track.type === "midi")
+        : undefined;
+
+      if (targetTrack && importedTracks.length === 1) {
+        st.addRegions([{ ...importedTracks[0].region, trackId: targetTrack.id }]);
+      } else {
+        st.addTracks(importedTracks.map(({ partial }) => partial));
+        const tracks = useDAW.getState().project.tracks.slice(-importedTracks.length);
+        st.addRegions(importedTracks.map(({ region }, index) => ({
+          ...region,
+          trackId: tracks[index].id,
+        })));
+        if (targetTrack && importedTracks.length > 1) {
+          toast.info("This MIDI file contains multiple parts; they were imported as separate tracks.");
+        }
+      }
 
       toast.success(`Imported "${file.name}" (${importedTracks.length} MIDI track${importedTracks.length === 1 ? "" : "s"})`);
       if (parsed.hasTempoChanges) {
