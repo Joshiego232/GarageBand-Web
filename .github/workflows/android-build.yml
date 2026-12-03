@@ -84,7 +84,9 @@ jobs:
           const version = process.argv[2];
           const path = "android/app/build.gradle";
           let source = fs.readFileSync(path, "utf8");
-          source = source.replace(/versionCode\s+\d+/, "versionCode 10400");
+          const [major, minor, patch] = version.split(".").map(Number);
+          const versionCode = major * 10000 + minor * 100 + patch;
+          source = source.replace(/versionCode\s+\d+/, "versionCode " + versionCode);
           source = source.replace(/versionName\s+['"][^'"]+['"]/, "versionName '" + version + "'");
           fs.writeFileSync(path, source);
           NODE
@@ -94,10 +96,10 @@ jobs:
         run: |
           mkdir -p release
           cp android/app/build/outputs/apk/debug/app-debug.apk \
-            release/GarageBand-Web-Studio-Chromebook-1.4.0.apk
+            release/GarageBand-Web-Studio-Chromebook-${VERSION}.apk
       - uses: actions/upload-artifact@v4
         with:
           name: GarageBand-Chromebook-APK
-          path: release/GarageBand-Web-Studio-Chromebook-1.4.0.apk
+          path: release/GarageBand-Web-Studio-Chromebook-*.apk
           if-no-files-found: error
           retention-days: 30
