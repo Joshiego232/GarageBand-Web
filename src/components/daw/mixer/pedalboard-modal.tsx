@@ -30,6 +30,56 @@ import {
 const PEDAL_DRAG_TYPE = "application/x-webband-pedal-instance";
 const LIBRARY_DRAG_TYPE = "application/x-webband-pedal-type";
 
+const THREE_KNOB_ROW = [
+  { x: 15, y: 33.4 },
+  { x: 50, y: 33.4 },
+  { x: 85, y: 33.4 },
+];
+const OFFSET_THREE_KNOB_ROW = [
+  { x: 15, y: 33.4 },
+  { x: 37.5, y: 33.4 },
+  { x: 85, y: 33.4 },
+];
+const FOUR_KNOB_ROW = [
+  { x: 15, y: 33.4 },
+  { x: 38, y: 33.4 },
+  { x: 61, y: 33.4 },
+  { x: 85, y: 33.4 },
+];
+const TILT_EQ_KNOB_ROW = [
+  { x: 19, y: 33.4 },
+  { x: 50, y: 33.4 },
+  { x: 82, y: 33.4 },
+];
+const PEDAL_KNOB_POSITIONS: Record<PedalId, { x: number; y: number }[]> = {
+  "squash-compressor": OFFSET_THREE_KNOB_ROW,
+  "vintage-drive": THREE_KNOB_ROW,
+  "retro-chorus": FOUR_KNOB_ROW,
+  "phase-tripper": FOUR_KNOB_ROW,
+  "blue-echo": FOUR_KNOB_ROW,
+  "spring-box": OFFSET_THREE_KNOB_ROW,
+  "auto-funk": OFFSET_THREE_KNOB_ROW,
+  "total-tremolo": THREE_KNOB_ROW,
+  "fender-clean-booster": THREE_KNOB_ROW,
+  "ibanez-green-screamer": THREE_KNOB_ROW,
+  "garageband-fuzz": THREE_KNOB_ROW,
+  "silk-noise-gate": THREE_KNOB_ROW,
+  "studio-tilt-eq": TILT_EQ_KNOB_ROW,
+  "stereo-flanger": FOUR_KNOB_ROW,
+  "ping-pong-delay": FOUR_KNOB_ROW,
+  "cathedral-reverb": FOUR_KNOB_ROW,
+  "octave-down": THREE_KNOB_ROW,
+  "double-tracker": THREE_KNOB_ROW,
+  "master-limiter": THREE_KNOB_ROW,
+  "bass-presence": THREE_KNOB_ROW,
+};
+
+function pedalControlPosition(pedalId: PedalId, index: number) {
+  const position = PEDAL_KNOB_POSITIONS[pedalId][index];
+  if (!position) throw new Error(`Missing knob position for ${pedalId} control ${index}`);
+  return position;
+}
+
 export function PedalboardModal() {
   const modal = useDAW((state) => state.ui.modal);
   const selectedTrackId = useDAW((state) => state.ui.selectedTrackId);
@@ -90,10 +140,12 @@ function PedalboardWorkspace({
   };
 
   const insertPedal = (pedalId: PedalId, index = pedals.length) => {
+    if (!track) return;
     const next = [...pedals];
     next.splice(index, 0, createPedalInstance(pedalId));
     if (!track) return;
     commit();
+<<<<<<< HEAD
     const plugins = track.audioPlugins ?? [];
     const existingSlot = plugins.find((plugin) => plugin.pluginId === "pedalboard");
     updateTrack(track.id, {
@@ -103,6 +155,18 @@ function PedalboardWorkspace({
             plugin.id === existingSlot.id ? { ...plugin, enabled: true } : plugin,
           )
         : [...plugins, { id: uid(), pluginId: "pedalboard", enabled: true, params: {} }],
+=======
+    updateTrack(track.id, {
+      pedalboard: next,
+      ...(slot
+        ? {}
+        : {
+            audioPlugins: [
+              ...(track.audioPlugins ?? []),
+              { id: uid(), pluginId: "pedalboard", enabled: true, params: {} },
+            ],
+          }),
+>>>>>>> 8954275 (Pedalboard faces and globals.css updates)
     }, false);
   };
 
@@ -456,12 +520,13 @@ function PedalCard({
           <span className="pedal-led" />
         </div>
         <div className="pedal-controls">
-          {definition.controls.map((control) => (
+          {definition.controls.map((control, index) => (
             <RotaryKnob
               key={control.id}
               label={control.label}
               value={pedal.params[control.id] ?? control.defaultValue}
               color={definition.color}
+              position={pedalControlPosition(definition.id, index)}
               onChange={(next) => onChange(control.id, next)}
               onCommit={onCommit}
             />
@@ -492,12 +557,14 @@ function RotaryKnob({
   label,
   value,
   color,
+  position,
   onChange,
   onCommit,
 }: {
   label: string;
   value: number;
   color: string;
+  position: { x: number; y: number };
   onChange: (value: number) => void;
   onCommit: () => void;
 }) {
@@ -532,7 +599,10 @@ function RotaryKnob({
     event.currentTarget.releasePointerCapture(event.pointerId);
   };
   return (
-    <div className="pedal-knob-control">
+    <div
+      className="pedal-knob-control"
+      style={{ left: `${position.x}%`, top: `${position.y}%` }}
+    >
       <div className="pedal-knob-scale" aria-hidden>
         {Array.from({ length: 11 }, (_, i) => (
           <span key={i} style={{ transform: `rotate(${-135 + i * 27}deg)` }} />

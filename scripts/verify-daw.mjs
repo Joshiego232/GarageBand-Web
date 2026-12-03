@@ -395,6 +395,7 @@ try {
   const defaultPedals = pedalboard.PEDAL_DEFINITIONS.map((definition) =>
     pedalboard.createPedalInstance(definition.id),
   );
+<<<<<<< HEAD
   expect(Object.keys(pedalboard.PEDAL_FACE_IMAGES).length === defaultPedals.length, "Every stompbox must map to a face image");
   for (const [pedalId, imagePath] of Object.entries(pedalboard.PEDAL_FACE_IMAGES)) {
     await access(path.join(root, "public", decodeURIComponent(imagePath.slice(1))));
@@ -408,11 +409,35 @@ try {
   for (const id of ["retro-chorus", "phase-tripper", "squash-compressor"]) {
     const definition = pedalboard.PEDAL_BY_ID[id];
     expect(definition.controls.some((control) => control.id === "mix"), `${id} must have an independent wet/dry mix control`);
+=======
+  expect(defaultPedals.length === 20, "Pedalboard must expose twenty distinct stompboxes");
+  expect(
+    Object.keys(pedalboard.PEDAL_FACE_IMAGES).length === pedalboard.PEDAL_DEFINITIONS.length,
+    "Every stompbox must map to a face image",
+  );
+  for (const [pedalId, imagePath] of Object.entries(pedalboard.PEDAL_FACE_IMAGES)) {
+    await access(path.join(root, "public", decodeURIComponent(imagePath.slice(1))));
+    expect(
+      defaultPedals.some((pedal) => pedal.pedalId === pedalId),
+      `Face image has no matching stompbox: ${pedalId}`,
+    );
+  }
+  const pedalEngineSource = await readFile(path.join(root, "src/lib/daw/pedalboard-engine.ts"), "utf8");
+  for (const definition of pedalboard.PEDAL_DEFINITIONS) {
+    expect(
+      pedalEngineSource.includes(`pedalId === "${definition.id}"`),
+      `Stompbox has no dedicated audio processor: ${definition.id}`,
+    );
+>>>>>>> 8954275 (Pedalboard faces and globals.css updates)
   }
   const pedalPatch = userPatches.makePedalboardPatch("Studio Chain", defaultPedals, "#3673D0");
   userPatches.writeUserPatches([...restoredPatches, pedalPatch]);
   const restoredPedalPatch = userPatches.readUserPatches().find((patch) => patch.kind === "pedalboard");
+<<<<<<< HEAD
   expect(restoredPedalPatch?.pedalboard?.length === defaultPedals.length, "User patch library did not preserve the full pedalboard chain");
+=======
+  expect(restoredPedalPatch?.pedalboard?.length === 20, "User patch library did not preserve the full pedalboard chain");
+>>>>>>> 8954275 (Pedalboard faces and globals.css updates)
 
   // Catalog counts, verified upstream sample IDs, and our original synth engine.
   const categories = new Map();

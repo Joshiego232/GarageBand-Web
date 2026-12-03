@@ -298,18 +298,27 @@
   width: 100%;
   height: 100%;
   border-radius: inherit;
+<<<<<<< HEAD
   object-fit: cover;
+=======
+  object-fit: fill;
+>>>>>>> 8954275 (Pedalboard faces and globals.css updates)
   pointer-events: none;
   user-select: none;
 }
 
+<<<<<<< HEAD
 .pedal-face > :not(.pedal-artwork) {
+=======
+.pedal-face > .flex {
+>>>>>>> 8954275 (Pedalboard faces and globals.css updates)
   position: relative;
   z-index: 1;
 }
 
 .pedal-face::before {
   position: absolute;
+  z-index: 2;
   inset: 5px;
   border: 1px solid rgba(255,255,255,.18);
   border-radius: 5px;
@@ -379,8 +388,9 @@
 
 .pedal-led-wrap {
   position: absolute;
-  top: 26px;
-  right: 37px;
+  z-index: 1;
+  top: 20%;
+  right: 4.5%;
   display: grid;
   width: 15px;
   height: 15px;
@@ -405,29 +415,29 @@
 }
 
 .pedal-controls {
-  display: flex;
-  justify-content: center;
-  gap: 9px;
-  margin-top: 19px;
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
 }
 
 .pedal-knob-control {
-  position: relative;
+  position: absolute;
   display: flex;
-  width: 57px;
-  flex: 0 1 57px;
+  width: 68px;
   flex-direction: column;
   align-items: center;
-  padding-top: 10px;
+  pointer-events: none;
+  transform: translate(-50%, calc(-50% + 8px));
 }
 
 .pedal-knob-scale {
   position: absolute;
-  top: 0;
+  top: 50%;
   left: 50%;
   width: 52px;
   height: 52px;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
 }
 
 .pedal-knob-scale span {
@@ -450,6 +460,7 @@
   z-index: 1;
   width: 43px;
   height: 43px;
+  pointer-events: auto;
   touch-action: none;
   border: 1px solid #161719;
   border-radius: 50%;
@@ -458,6 +469,11 @@
     #85888a;
   box-shadow: 0 3px 5px rgba(0,0,0,.48), inset 0 1px rgba(255,255,255,.85), inset 0 -2px 4px rgba(0,0,0,.6);
   cursor: ns-resize;
+}
+
+.pedal-knob:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
 }
 
 .pedal-knob-metal {
@@ -497,13 +513,21 @@
 }
 
 .pedal-knob-label {
-  margin-top: 5px;
-  max-width: 62px;
+  position: relative;
+  z-index: 1;
+  margin-top: 4px;
+  max-width: 68px;
   overflow: hidden;
-  color: rgba(0,0,0,.74);
-  font: 700 7px/1.1 var(--font-geist-mono), monospace;
+  padding: 1px 3px;
+  border: 1px solid rgba(255,255,255,.38);
+  border-radius: 3px;
+  color: #fff;
+  background: rgba(8,10,13,.88);
+  box-shadow: 0 1px 3px rgba(0,0,0,.65);
+  font: 800 7px/1.1 var(--font-geist-mono), monospace;
   letter-spacing: .025em;
   text-align: center;
+  text-shadow: 0 1px 2px rgba(0,0,0,.9);
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
@@ -511,6 +535,7 @@
 
 .pedal-bottom {
   position: absolute;
+  z-index: 1;
   right: 12px;
   bottom: 7px;
   left: 12px;

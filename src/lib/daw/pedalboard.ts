@@ -98,8 +98,13 @@ export const PEDAL_DEFINITIONS: PedalDefinition[] = [
     face: "#3673d0",
     ink: "#0b1835",
     led: "#61d9ff",
+<<<<<<< HEAD
     controls: [knob("time", "Time", 0.32), knob("feedback", "Feedback", 0.34), knob("tone", "Tone", 0.55), knob("mix", "Mix", 0.32), knob("flutter", "Flutter", 0.14)],
     automationControls: ["time", "feedback", "tone", "mix", "flutter"],
+=======
+    controls: [knob("time", "Time", 0.32), knob("feedback", "Feedback", 0.34), knob("tone", "Tone", 0.55), knob("mix", "Mix", 0.32)],
+    automationControls: ["time", "feedback", "tone", "mix"],
+>>>>>>> 8954275 (Pedalboard faces and globals.css updates)
   },
   {
     id: "spring-box",

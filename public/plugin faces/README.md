@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Plugin face artwork
 
 Drop generated face artwork in this folder as PNG files named by the IDs below.
@@ -43,3 +44,10 @@ yet; adding files here prepares the asset location but does not display them.
 - `flanger.png`
 - `reverb.png`
 - `delay.png`
+=======
+# Pedalboard face artwork
+
+The pedalboard overlays its interactive controls on the face images in this
+folder. Image paths are mapped by pedal ID in `src/lib/daw/pedalboard.ts`.
+Keep face artwork at a portrait aspect ratio so it fits the stompbox casing.
+>>>>>>> 8954275 (Pedalboard faces and globals.css updates)

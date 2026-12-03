@@ -21,6 +21,11 @@ export interface PedalAutomationBinding {
 const value = (pedal: PedalInstance, key: string, fallback: number) =>
   clamp(pedal.params[key] ?? fallback, 0, 1);
 
+const pedalMixControl = (pedalId: PedalId, controls: { id: string; defaultValue: number }[]) =>
+  controls.find((control) => control.id === "mix") ??
+  controls.find((control) => control.id === "intensity") ??
+  (pedalId === "squash-compressor" ? { id: "mix", defaultValue: 0.72 } : undefined);
+
 function smooth(param: AudioParam, next: number, now: number, timeConstant = 0.025) {
   param.cancelScheduledValues(now);
   param.setTargetAtTime(next, now, timeConstant);
@@ -115,16 +120,19 @@ function makePedalUnit(ctx: BaseAudioContext, pedalId: PedalId): PedalUnit {
     };
   } else if (pedalId === "retro-chorus") {
     const delay = ctx.createDelay(0.08);
+    const intensity = ctx.createGain();
     const lfo = addOscillator("sine", 0.8);
     const depth = ctx.createGain();
     depth.gain.value = 0.004;
     lfo.connect(depth).connect(delay.delayTime);
-    effectInput.connect(delay).connect(effectOutput);
+    effectInput.connect(intensity).connect(delay).connect(effectOutput);
     bindAutomation("rate", lfo.frequency, (v) => 0.08 + v * 5);
     bindAutomation("depth", depth.gain, (v) => 0.0004 + v * 0.008);
+    bindAutomation("intensity", intensity.gain, (v) => 0.4 + v * 0.8);
     configureEffect = (pedal, now) => {
       smooth(lfo.frequency, 0.08 + value(pedal, "rate", 0.3) * 5, now);
       smooth(depth.gain, 0.0004 + value(pedal, "depth", 0.52) * 0.008, now);
+      smooth(intensity.gain, 0.4 + value(pedal, "intensity", 0.55) * 0.8, now);
       smooth(delay.delayTime, 0.018, now);
     };
   } else if (pedalId === "phase-tripper") {
@@ -485,7 +493,11 @@ function makePedalUnit(ctx: BaseAudioContext, pedalId: PedalId): PedalUnit {
       smooth(presence.gain, -5 + value(pedal, "presence", 0.46) * 12, now);
       smooth(level.gain, 0.5 + value(pedal, "level", 0.68) * 1.4, now);
     };
+<<<<<<< HEAD
   } else {
+=======
+  } else if (pedalId === "total-tremolo") {
+>>>>>>> 8954275 (Pedalboard faces and globals.css updates)
     const tremolo = ctx.createGain();
     tremolo.gain.value = 1;
     effectInput.connect(tremolo).connect(effectOutput);
@@ -503,6 +515,8 @@ function makePedalUnit(ctx: BaseAudioContext, pedalId: PedalId): PedalUnit {
       smooth(tremolo.gain, 1 - amount * 0.5, now);
       smooth(depth.gain, amount * 0.5, now);
     };
+  } else {
+    throw new Error(`Unsupported stompbox processor: ${pedalId}`);
   }
 
   const now = ctx.currentTime;
@@ -515,8 +529,12 @@ function makePedalUnit(ctx: BaseAudioContext, pedalId: PedalId): PedalUnit {
     effect: (pedal, time) => {
       configureEffect(pedal, time);
       const definition = PEDAL_BY_ID[pedal.pedalId];
+<<<<<<< HEAD
       const mixControl = definition.controls.find((control) => control.id === "mix") ??
         definition.controls.find((control) => control.id === "intensity");
+=======
+      const mixControl = pedalMixControl(definition.id, definition.controls);
+>>>>>>> 8954275 (Pedalboard faces and globals.css updates)
       if (!pedal.enabled) {
         smooth(dry.gain, 1, time);
         smooth(wet.gain, 0, time);
@@ -578,8 +596,12 @@ export class PedalboardProcessor {
       const pedal = pedals[index];
       if (!pedal) return [];
       const definition = PEDAL_BY_ID[pedal.pedalId];
+<<<<<<< HEAD
       const mixControl = definition.controls.find((control) => control.id === "mix") ??
         definition.controls.find((control) => control.id === "intensity");
+=======
+      const mixControl = pedalMixControl(definition.id, definition.controls);
+>>>>>>> 8954275 (Pedalboard faces and globals.css updates)
       const controls = unit.automation.map((binding) => ({
         parameterId: `pedal:${pedal.id}:${binding.controlId}`,
         parameter: binding.parameter,
