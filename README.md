@@ -112,3 +112,5 @@ To download the latest build:
 The installer runs the Next.js studio locally inside Electron. It does not require a separately installed Node.js runtime, a Codespace or an always-on hosted website. Project data and audio storage remain local to the desktop app's browser profile.
 
 The installer is not code-signed by default, so Windows SmartScreen may show an unsigned-app warning.
+
+An optional standalone JUCE VST3/AU plugin host lives in [`desktop/native-plugin-host`](./desktop/native-plugin-host). It has a plugin manager and insert slots for instrument, MIDI FX, audio-input, instrument, and master processing. It is not connected to the browser/Electron DAW's tracks or projects; native plugins cannot be loaded by a web page. See its README for current platform support and limitations.
