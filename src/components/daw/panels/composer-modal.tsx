@@ -162,7 +162,7 @@ export function ComposerModal() {
     }
     setBusy(true);
     let arrangement: Arrangement | null = null;
-    if (!useLocal) {
+    if (!useLocal && process.env.NEXT_PUBLIC_ANDROID_BUILD !== "1") {
       try {
         const res = await fetch("/api/compose", {
           method: "POST",

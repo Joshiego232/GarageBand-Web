@@ -1,0 +1,11 @@
+{
+  "appId": "com.joshiego.garagebandwebstudio",
+  "appName": "GarageBand Web Studio",
+  "webDir": "out",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#1e1e1e"
+  }
+}

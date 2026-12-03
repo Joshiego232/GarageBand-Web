@@ -5,5 +5,8 @@
   "productName": "GarageBand Web Studio",
   "description": "Local desktop edition of GarageBand Web Studio",
   "main": "main.cjs",
-  "author": "Joshiego232"
+  "author": {
+    "name": "Joshiegognm",
+    "email": "114454260+Joshiegognm@users.noreply.github.com"
+  }
 }

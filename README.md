@@ -97,6 +97,56 @@ The instrument library supports text search, categories, favorites and recently 
 
 The source contains the core DAW workflows listed above. Browser/device support varies for microphone access, MIDI devices and audio codecs. Cloud authentication and multi-user cloud sync are not implemented. For the exact current state of any feature, prefer the implementation and tests over roadmap language.
 
+## Chromebook Linux desktop package
+
+The Linux desktop installer is produced for both Chromebook Linux architectures:
+
+- `GarageBand-Linux-x64` — use on an `amd64` / `x86_64` Chromebook.
+- `GarageBand-Linux-arm64` — use on an `arm64` Chromebook.
+
+Check your Linux architecture with:
+
+```bash
+dpkg --print-architecture
+```
+
+Download the matching artifact from the latest successful **Desktop Installers** run in GitHub Actions, extract the ZIP, then install the `.deb` from the Linux terminal. For example:
+
+```bash
+sudo apt install ./GarageBand-Web-Studio-1.4.0-amd64.deb
+```
+
+Use the filename ending in `arm64.deb` instead when your architecture is `arm64`. Launch **GarageBand Web Studio** from the ChromeOS app launcher. The package runs the Next.js server locally inside Electron and does not need a Codespace to remain running.
+
+## Chromebook Android APK
+
+The Android package is a universal Capacitor/WebView APK built from the same DAW UI. It is signed with a stable development/debug key for repeatable personal sideload updates; it is not a Play Store release. The Android build uses the DAW's local composer fallback because the hosted AI composer API requires a server. Sample libraries and optional cloud features may still need an internet connection.
+
+To install it on a compatible Chromebook:
+
+1. Enable Linux in **Settings → About ChromeOS → Developers → Linux development environment** if it is not already enabled.
+2. Open **Settings → Linux → Develop Android apps** and enable **ADB debugging**. Allow the Chromebook to restart and approve the Android debugging prompt after reboot. Managed Chromebooks may block this setting.
+3. Download the `GarageBand-Chromebook-APK` artifact from the latest successful **Chromebook Android APK** workflow run. Extract the ZIP and put `GarageBand-Web-Studio-Chromebook-1.4.0.apk` in the **Linux files** area of the ChromeOS Files app.
+4. In the Linux Terminal, install ADB and connect to ChromeOS:
+
+   ```bash
+   sudo apt update
+   sudo apt install -y adb
+   adb connect arc
+   ```
+
+5. Approve the debugging authorization prompt on the Chromebook, then install the APK:
+
+   ```bash
+   adb install -r ~/GarageBand-Web-Studio-Chromebook-1.4.0.apk
+   ```
+
+6. Open **GarageBand Web Studio** from the ChromeOS app launcher.
+
+For later updates signed with the same development key, use the same `adb install -r` command. To remove the app instead, run `adb uninstall com.joshiego.garagebandwebstudio`.
+
+This supported ADB-on-ChromeOS method does not require putting the Chromebook into Developer Mode. Google documents the on-device steps and terminal commands in its [ChromeOS Android deployment guide](https://developer.android.com/develop/devices/chromeos/learn/development-environment).
+
 ## macOS desktop installer
 
 The macOS desktop edition is built from the same latest DAW source using Electron. GitHub Actions produces separate packages for Intel Macs (x64) and Apple silicon Macs (arm64).

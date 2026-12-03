@@ -35,6 +35,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Synchronize lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install project dependencies
         run: npm ci --no-audit --no-fund
       - name: Install desktop packaging tools
@@ -72,6 +74,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Synchronize lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install project dependencies
         run: npm ci --no-audit --no-fund
       - name: Install desktop packaging tools
@@ -111,6 +115,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Synchronize lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install project dependencies
         run: npm ci --no-audit --no-fund
       - name: Install desktop packaging tools

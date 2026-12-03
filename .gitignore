@@ -56,3 +56,6 @@ server.log
 /db/*.db
 /db/*.sqlite
 /db/*.sqlite3
+
+# Generated Capacitor Android project
+/android/

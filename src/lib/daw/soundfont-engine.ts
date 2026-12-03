@@ -144,7 +144,10 @@ async function registerWorklet(context: BaseAudioContext): Promise<void> {
     if (!context.audioWorklet?.addModule) {
       throw new Error("AudioWorklet is not supported in this browser.");
     }
-    registration = context.audioWorklet.addModule("/api/daw/soundfont-worklet");
+    const workletUrl = process.env.NEXT_PUBLIC_ANDROID_BUILD === "1"
+      ? "/spessasynth_processor.min.js"
+      : "/api/daw/soundfont-worklet";
+    registration = context.audioWorklet.addModule(workletUrl);
     workletRegistrations.set(context, registration);
     registration.catch(() => workletRegistrations.delete(context));
   }

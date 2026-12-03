@@ -1,0 +1,101 @@
+name: Chromebook Android APK
+
+on:
+  push:
+    branches:
+      - fix/ci-build
+    paths:
+      - ".github/workflows/android-build.yml"
+      - "capacitor.config.json"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.ts"
+      - "scripts/build-android.mjs"
+      - "src/**"
+      - "public/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromebook-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Build Chromebook APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - name: Synchronize lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install project dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Verify DAW source
+        run: |
+          npm run lint
+          npm run test:daw
+          npm run typecheck
+      - name: Cache repeatable development signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: garageband-web-studio-android-debug-key-v1
+      - name: Ensure development signing key exists
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -dname "CN=Android Debug,O=GarageBand Web Studio,C=JM" \
+              -keyalg RSA -keysize 2048 -validity 10000
+          fi
+      - name: Export the DAW for Android WebView
+        run: npm run android:prepare
+      - name: Generate and sync Capacitor Android project
+        run: |
+          npx cap add android
+          npx cap sync android
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Set app version and build signed Chromebook APK
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          node - "$VERSION" <<'NODE'
+          const fs = require("node:fs");
+          const version = process.argv[2];
+          const path = "android/app/build.gradle";
+          let source = fs.readFileSync(path, "utf8");
+          source = source.replace(/versionCode\s+\d+/, "versionCode 10400");
+          source = source.replace(/versionName\s+['"][^'"]+['"]/, "versionName '" + version + "'");
+          fs.writeFileSync(path, source);
+          NODE
+          cd android
+          ./gradlew --no-daemon assembleDebug
+      - name: Name APK artifact
+        run: |
+          mkdir -p release
+          cp android/app/build/outputs/apk/debug/app-debug.apk \
+            release/GarageBand-Web-Studio-Chromebook-1.4.0.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GarageBand-Chromebook-APK
+          path: release/GarageBand-Web-Studio-Chromebook-1.4.0.apk
+          if-no-files-found: error
+          retention-days: 30
