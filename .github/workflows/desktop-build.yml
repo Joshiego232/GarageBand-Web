@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - fix/ci-build
+      - fix/chromebook-wayland-launch
     tags:
       - "v*"
     paths:
