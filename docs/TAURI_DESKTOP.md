@@ -4,7 +4,7 @@ GarageBand Web Studio is beginning a gradual desktop-shell migration from Electr
 
 ## Current migration scope
 
-The first preview targets Linux x86_64 as an AppImage, suitable for testing in ChromeOS Linux (Crostini). The existing Electron installer and all other delivery workflows remain unchanged.
+The first preview targets Linux x86_64 as an AppImage, suitable for testing in ChromeOS Linux (Crostini). The AppImage configuration bundles Tauri's GStreamer media framework because audio playback is a core DAW requirement; this increases the artifact size. The existing Electron installer and all other delivery workflows remain unchanged.
 
 The production Tauri app starts the existing Next.js standalone server as a bundled Node.js sidecar on fixed loopback port 3211. The server is bound to 127.0.0.1, not a network interface. Port 3211 is separate from the current Electron app's port 3210. Keeping the port stable is important because browser IndexedDB storage is origin-scoped; changing the port at every launch would make locally saved projects appear to vanish.
 
