@@ -50,6 +50,7 @@ for (const entry of await readdir(binariesDir)) {
 
 await copyFile(process.execPath, sidecarTarget);
 await chmod(sidecarTarget, 0o755);
+const nodeVersion = execFileSync(sidecarTarget, ["--version"], { encoding: "utf8" }).trim();
 
 await mkdir(resourcesDir, { recursive: true });
 await rm(standaloneTarget, { recursive: true, force: true });
@@ -61,5 +62,5 @@ if (!(await exists(launcherTarget))) {
 
 console.log("Prepared Tauri resources:");
 console.log("  Rust target: " + targetTriple);
-console.log("  Node sidecar: " + path.relative(root, sidecarTarget));
+console.log("  Node sidecar: " + path.relative(root, sidecarTarget) + " (" + nodeVersion + ")");
 console.log("  Next.js bundle: " + path.relative(root, standaloneTarget));
