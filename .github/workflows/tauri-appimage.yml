@@ -36,6 +36,7 @@ concurrency:
 
 jobs:
   linux-appimage:
+    timeout-minutes: 60
     name: Chromebook Linux AppImage (x86_64)
     runs-on: ubuntu-22.04
     steps:
