@@ -29,14 +29,25 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["appimage"],
+    "targets": [
+      "appimage"
+    ],
     "category": "AudioVideo",
     "shortDescription": "Cross-platform music production studio",
-    "icon": ["../public/favicon.png"],
-    "externalBin": ["binaries/node"],
+    "icon": [
+      "../public/favicon.png"
+    ],
+    "externalBin": [
+      "binaries/node"
+    ],
     "resources": {
       "resources/standalone/": "standalone/",
       "resources/launch-server.cjs": "launch-server.cjs"
+    },
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      }
     }
   }
 }
