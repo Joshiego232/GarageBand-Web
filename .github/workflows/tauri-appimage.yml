@@ -1,0 +1,97 @@
+name: Tauri Chromebook AppImage Preview
+
+on:
+  push:
+    branches:
+      - feature/tauri-desktop
+    paths:
+      - ".github/workflows/tauri-appimage.yml"
+      - "src-tauri/**"
+      - "scripts/prepare-tauri.mjs"
+      - "scripts/prepare-standalone.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.ts"
+      - "src/**"
+      - "public/**"
+  pull_request:
+    paths:
+      - ".github/workflows/tauri-appimage.yml"
+      - "src-tauri/**"
+      - "scripts/prepare-tauri.mjs"
+      - "scripts/prepare-standalone.mjs"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.ts"
+      - "src/**"
+      - "public/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tauri-appimage-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-appimage:
+    timeout-minutes: 60
+    name: Chromebook Linux AppImage (x86_64)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Tauri Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libssl-dev \
+            libxdo-dev \
+            libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            gstreamer1.0-plugins-base \
+            gstreamer1.0-plugins-good \
+            gstreamer1.0-plugins-bad \
+            gstreamer1.0-pulseaudio \
+            libfuse2
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install JavaScript dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify existing DAW
+        run: |
+          npm run lint
+          npm run test:daw
+          npm run typecheck
+
+      - name: Build Tauri AppImage
+        run: npx --yes @tauri-apps/cli@^2 build --bundles appimage
+
+      - name: Upload AppImage preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: GarageBand-Web-Studio-Tauri-AppImage-x86_64
+          path: src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+          retention-days: 30
