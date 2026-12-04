@@ -12,7 +12,9 @@
     "desktop:build:windows": "electron-builder --win nsis --x64 --publish never",
     "desktop:build:linux": "electron-builder --linux deb --x64 --publish never",
     "desktop:build:mac": "electron-builder --mac dmg zip --publish never",
-    "android:prepare": "node scripts/build-android.mjs"
+    "android:prepare": "node scripts/build-android.mjs",
+    "tauri:dev": "npx --yes @tauri-apps/cli@^2 dev",
+    "tauri:build:appimage": "npx --yes @tauri-apps/cli@^2 build --bundles appimage"
   },
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",

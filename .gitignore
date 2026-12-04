@@ -59,3 +59,8 @@ server.log
 
 # Generated Capacitor Android project
 /android/
+
+# Tauri desktop build output
+/src-tauri/target/
+/src-tauri/binaries/node-*
+/src-tauri/resources/standalone/
