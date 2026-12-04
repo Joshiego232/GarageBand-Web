@@ -5,6 +5,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+const APP_PORT: u16 = 3211;
+
 use tauri::{Manager, WebviewWindow};
 use tauri_plugin_shell::{
     process::{CommandChild, CommandEvent},
@@ -16,9 +18,12 @@ struct BackendProcess {
     _child: CommandChild,
 }
 
-fn reserve_loopback_port() -> io::Result<u16> {
-    let listener = TcpListener::bind(("127.0.0.1", 0))?;
-    Ok(listener.local_addr()?.port())
+fn assert_port_available() -> io::Result<()> {
+    // Keep a fixed origin so WebKitGTK IndexedDB storage survives restarts.
+    // Electron continues to use 3210, so the two desktop shells can coexist.
+    let listener = TcpListener::bind(("127.0.0.1", APP_PORT))?;
+    drop(listener);
+    Ok(())
 }
 
 fn wait_for_backend(port: u16, timeout: Duration) -> io::Result<()> {
@@ -59,9 +64,10 @@ pub fn run() {
             if cfg!(debug_assertions) {
                 navigate_to(&window, "http://127.0.0.1:3000")?;
             } else {
-                // Pick a free loopback port so this app can coexist with the
-                // current Electron version, which uses a fixed port.
-                let port = reserve_loopback_port()?;
+                // Use a stable port so browser storage remains on the same
+                // origin between launches. Electron continues to use 3210.
+                assert_port_available()?;
+                let port = APP_PORT;
                 let resource_dir = app.path().resource_dir()?;
                 let launcher = resource_dir.join("launch-server.cjs");
                 if !launcher.is_file() {
