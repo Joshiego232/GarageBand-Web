@@ -13,13 +13,21 @@ import {
 import { motion } from "framer-motion";
 import {
   AudioLines,
+  Bell,
+  Disc3,
+  Drum,
+  Guitar,
   Minus,
   Move,
   MoveHorizontal,
   Music2,
+  Piano,
   Plus,
+  Speaker,
   Waves,
+  Wind,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { MidiControlSurface } from "@/components/daw/panels/midi-control-surface";
 import { ResizeHandle } from "@/components/daw/panels/resize-handle";
@@ -29,6 +37,13 @@ import { isBlackKey, noteName } from "@/lib/daw/utils";
 import { formatPitchClass } from "@/lib/daw/ChordDetector";
 import { uid, type Track } from "@/lib/daw/types";
 import { cn } from "@/lib/utils";
+import { Knob } from "@/components/daw/controls/knob";
+import { trackPatch } from "@/lib/daw/instruments";
+import {
+  toInstrumentPreset,
+  type InstrumentArtworkKind,
+  type InstrumentPreset,
+} from "@/lib/daw/instrumentPresets";
 
 type ScaleId = "major" | "minor" | "dorian" | "pentatonic" | "blues";
 type ScaleOption = { id: ScaleId; name: string; notes: readonly number[] };
@@ -50,6 +65,81 @@ const KEYBOARD_STYLE = {
   backgroundImage:
     "linear-gradient(90deg, rgba(114,63,34,.5), rgba(60,37,27,.45)), repeating-linear-gradient(2deg, #553824 0px, #68442b 3px, #4a3022 6px, #704a2e 9px)",
 };
+
+const OVERLAY_ARTWORK_ICONS: Record<InstrumentArtworkKind, LucideIcon> = {
+  piano: Piano,
+  guitar: Guitar,
+  drums: Drum,
+  synth: Waves,
+  organ: AudioLines,
+  brass: Wind,
+  strings: Music2,
+  bass: Speaker,
+  bells: Bell,
+  turntable: Disc3,
+};
+
+function InstrumentKeyboardArtwork({
+  preset,
+  children,
+}: {
+  preset: InstrumentPreset | null;
+  children: ReactNode;
+}) {
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+  const imageUrl = preset?.previewImageUrl;
+  const imageFailed = !!imageUrl && failedImageUrl === imageUrl;
+  const ArtworkIcon = preset
+    ? OVERLAY_ARTWORK_ICONS[preset.artwork]
+    : Piano;
+
+  return (
+    <div className="relative h-[150px] min-w-0 overflow-hidden rounded-lg">
+      {imageUrl && !imageFailed ? (
+        <img
+          src={imageUrl}
+          alt={preset?.name ? `${preset.name} instrument artwork` : "Instrument artwork"}
+          className="absolute inset-0 h-full w-full object-cover object-center opacity-65"
+          onError={() => setFailedImageUrl(imageUrl ?? null)}
+        />
+      ) : (
+        <div className="absolute inset-0 flex items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_28%_40%,rgba(97,143,193,.34),transparent_42%),linear-gradient(110deg,#27313d,#171a20_58%,#2b2420)]">
+          <div className="absolute -right-4 -top-12 size-40 rounded-full border border-white/10" />
+          <div className="absolute -right-1 -top-9 size-32 rounded-full border border-white/[.07]" />
+          <ArtworkIcon
+            size={78}
+            strokeWidth={0.8}
+            className="absolute right-8 top-1 text-white/25"
+            aria-hidden
+          />
+        </div>
+      )}
+      <div className="absolute inset-0 bg-gradient-to-r from-[#0d1118]/95 via-[#0d1118]/55 to-[#0d1118]/10" />
+      <div className="absolute inset-0 bg-gradient-to-t from-[#0b0d12]/55 via-transparent to-black/10" />
+      <div className="absolute inset-x-0 top-0 flex h-[62px] items-start justify-between gap-2 px-3 pt-2.5">
+        <div className="min-w-0">
+          <p className="text-[7px] font-semibold uppercase tracking-[.22em] text-[#9dc7f3]/80">
+            Instrument layer
+          </p>
+          <p className="mt-0.5 truncate text-[13px] font-semibold leading-tight text-white">
+            {preset?.name ?? "Choose an instrument"}
+          </p>
+          <p className="mt-0.5 truncate text-[8px] text-zinc-300/75">
+            {preset
+              ? `${preset.category} · ${preset.patch?.subcategory ?? (preset.patch?.synthEngine ? "Morph Synth" : "Sampled instrument")}`
+              : "Select a MIDI track to enable its controls"}
+          </p>
+        </div>
+        <span className="shrink-0 rounded-full border border-white/10 bg-black/35 px-2 py-1 text-[7px] uppercase tracking-[.15em] text-zinc-300/80">
+          Live controls
+        </span>
+      </div>
+      <div className="absolute inset-x-0 bottom-0 border-t border-white/10 bg-[#080b10]/75 px-1.5 py-1.5 backdrop-blur-md">
+        {children}
+      </div>
+    </div>
+  );
+}
 
 type ArpPattern = "up" | "down" | "up-down" | "random";
 type PointerMode = "gliss" | "bend" | "scroll" | "chord";
@@ -99,11 +189,19 @@ export function OnscreenKeyboard() {
   const scaleId = useDAW((state) => state.ui.keyboardScaleMode);
   const customChordStrips = useDAW((state) => state.ui.keyboardChordStrips);
   const projectTempo = useDAW((state) => state.project.tempo);
+  const velocity = useDAW((state) => state.ui.velocity);
   const selectedTrack = useDAW(
     (state) => state.project.tracks.find((track) => track.id === state.ui.selectedTrackId) ?? null,
   );
   const setUI = useDAW((state) => state.setUI);
+  const commit = useDAW((state) => state.commit);
   const togglePanel = useDAW((state) => state.togglePanel);
+  const selectedPatch = selectedTrack?.type === "midi"
+    ? trackPatch(selectedTrack)
+    : undefined;
+  const instrumentPreset = selectedPatch
+    ? toInstrumentPreset(selectedPatch)
+    : null;
   const [pressed, setPressed] = useState<number[]>([]);
   const [typingLayout, setTypingLayout] = useState<"garageband" | "two-row">("garageband");
   const [chordMode, setChordMode] = useState(
@@ -133,6 +231,28 @@ export function OnscreenKeyboard() {
   const pitchCounts = useRef(new Map<number, number>());
   const arpTimers = useRef(new Map<string, number>());
   const sustainRef = useRef(false);
+
+  const setTrackParam = (key: string, value: number) => {
+    if (!selectedTrack || selectedTrack.type !== "midi") return;
+    const state = useDAW.getState();
+    const current = state.project.tracks.find((track) => track.id === selectedTrack.id);
+    if (!current) return;
+    const params = { ...current.params, [key]: value };
+    state.updateTrack(current.id, { params }, false);
+    engine.setSoundFontParams(current.id, params);
+  };
+
+  const setEqGain = (key: "lowGain" | "midGain" | "highGain", value: number) => {
+    if (!selectedTrack || selectedTrack.type !== "midi") return;
+    const state = useDAW.getState();
+    const current = state.project.tracks.find((track) => track.id === selectedTrack.id);
+    if (!current) return;
+    state.updateTrack(current.id, { eq: { ...current.eq, [key]: value } }, false);
+  };
+
+  const setKeyboardVelocity = (value: number) => {
+    useDAW.getState().setUI({ velocity: Math.max(1, Math.min(127, Math.round(value))) });
+  };
 
   const scale = SCALE_OPTIONS.find((item) => item.id === scaleId) ?? SCALE_OPTIONS[0];
   const rootNames = useMemo(
@@ -417,7 +537,9 @@ export function OnscreenKeyboard() {
   const velocityFromPointer = (event: ReactPointerEvent<HTMLElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     const amount = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
-    return Math.max(1, Math.min(127, Math.round(1 + amount * 126)));
+    const pointerVelocity = Math.round(1 + amount * 126);
+    const velocityLimit = useDAW.getState().ui.velocity;
+    return Math.max(1, Math.min(127, Math.round(pointerVelocity * velocityLimit / 127)));
   };
 
   const beginKeyPointer = (
@@ -485,7 +607,7 @@ export function OnscreenKeyboard() {
     if (
       glissando ||
       (event.target as HTMLElement).closest(
-        "[data-key-pitch], [data-chord-strip], button, select, input",
+        "[data-instrument-overlay-controls], [data-key-pitch], [data-chord-strip], button, select, input",
       )
     ) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -649,6 +771,8 @@ export function OnscreenKeyboard() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2, ease: "easeOut" }}
           aria-label="On-screen performance keyboard"
+          data-instrument-id={selectedTrack?.instrument ?? "no-instrument"}
+          className="pointer-events-auto relative flex w-full min-h-[300px] max-h-none flex-col overflow-visible rounded-md border border-[#55535a] bg-gradient-to-b from-[#34343a] via-[#242428] to-[#19191c] p-2.5 sm:p-3 text-zinc-200 shadow-[0_-8px_24px_rgba(0,0,0,.32),inset_0_1px_0_rgba(255,255,255,.1)]"
           className="pointer-events-auto relative flex h-full min-h-0 w-full flex-col overflow-auto rounded-md border border-[#55535a] bg-gradient-to-b from-[#34343a] via-[#242428] to-[#19191c] p-3 text-zinc-200 shadow-[0_-8px_24px_rgba(0,0,0,.32),inset_0_1px_0_rgba(255,255,255,.1)]"
           onPointerDown={beginScrollPointer}
           onPointerMove={handlePointerMove}
@@ -856,6 +980,96 @@ export function OnscreenKeyboard() {
             </button>
           </div>
 
+          <section
+            data-instrument-overlay-controls
+            aria-label="Instrument artwork and performance controls"
+            className="relative mt-2 overflow-hidden rounded-lg border border-white/10 bg-[#11151b] shadow-[inset_0_1px_0_rgba(255,255,255,.06)]"
+          >
+            <InstrumentKeyboardArtwork preset={instrumentPreset}>
+              <div className="grid grid-cols-6 items-center gap-0.5 sm:gap-2">
+
+              <Knob
+                size={38}
+                textSize={8}
+                label="Compression"
+                min={0}
+                max={100}
+                value={selectedTrack?.params.keyboardCompression ?? 0}
+                color="#b69aff"
+                format={(value) => `${Math.round(value)}%`}
+                disabled={!isMidi}
+                onChange={(value) => setTrackParam("keyboardCompression", value)}
+                onCommitStart={commit}
+              />
+              <Knob
+                size={38}
+                textSize={8}
+                label="High"
+                min={-12}
+                max={12}
+                value={selectedTrack?.eq.highGain ?? 0}
+                color="#e5e7eb"
+                format={(value) => `${value > 0 ? "+" : ""}${value.toFixed(1)} dB`}
+                disabled={!isMidi}
+                onChange={(value) => setEqGain("highGain", value)}
+                onCommitStart={commit}
+              />
+              <Knob
+                size={38}
+                textSize={8}
+                label="Mid"
+                min={-12}
+                max={12}
+                value={selectedTrack?.eq.midGain ?? 0}
+                color="#ffbf69"
+                format={(value) => `${value > 0 ? "+" : ""}${value.toFixed(1)} dB`}
+                disabled={!isMidi}
+                onChange={(value) => setEqGain("midGain", value)}
+                onCommitStart={commit}
+              />
+              <Knob
+                size={38}
+                textSize={8}
+                label="Low"
+                min={-12}
+                max={12}
+                value={selectedTrack?.eq.lowGain ?? 0}
+                color="#e08e3c"
+                format={(value) => `${value > 0 ? "+" : ""}${value.toFixed(1)} dB`}
+                disabled={!isMidi}
+                onChange={(value) => setEqGain("lowGain", value)}
+                onCommitStart={commit}
+              />
+              <Knob
+                size={38}
+                textSize={8}
+                label="Reverb"
+                min={0}
+                max={1}
+                value={selectedTrack?.params.reverb ?? 0.12}
+                color="#78bfff"
+                format={(value) => `${Math.round(value * 100)}%`}
+                disabled={!isMidi}
+                onChange={(value) => setTrackParam("reverb", value)}
+                onCommitStart={commit}
+              />
+              <Knob
+                size={38}
+                textSize={8}
+                label="Velocity"
+                min={1}
+                max={127}
+                value={velocity}
+                color="#91d18b"
+                format={(value) => `${Math.round(value)}`}
+                onChange={setKeyboardVelocity}
+              />
+
+              </div>
+            </InstrumentKeyboardArtwork>
+          </section>
+
+          <div className="mt-2 flex min-h-0 items-stretch gap-2">
           <InstrumentControls track={selectedTrack} />
 
           <div className="mt-2 flex min-h-0 flex-1 items-stretch gap-2">

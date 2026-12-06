@@ -5,6 +5,7 @@
 // Works on Windows, Chromebook and Mac
 // ============================================================
 
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Toaster } from "sonner";
@@ -24,6 +25,37 @@ import { CommandPalette } from "@/components/daw/panels/command-palette";
 import { LiveLoopsPanel } from "@/components/daw/panels/live-loops-panel";
 import { SoundFontImportHost } from "@/components/daw/library/soundfont-import-host";
 import { ResizeHandle } from "@/components/daw/panels/resize-handle";
+import { SoundLibrarySetup } from "@/components/daw/library/sound-library-setup";
+
+const SOUND_SETUP_KEY = "webband-sound-library-setup-v2";
+const SOUND_SETUP_EVENT = "webband:sound-library-setup-change";
+let setupCompletedInMemory = false;
+
+function subscribeToSoundSetup(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(SOUND_SETUP_EVENT, callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener(SOUND_SETUP_EVENT, callback);
+    window.removeEventListener("storage", callback);
+  };
+}
+
+function getSoundSetupSnapshot(): "checking" | "required" | "complete" {
+  if (setupCompletedInMemory) return "complete";
+  try {
+    const setupStatus = window.localStorage.getItem(SOUND_SETUP_KEY);
+    return setupStatus === "done" || setupStatus === "skipped"
+      ? "complete"
+      : "required";
+  } catch {
+    return "required";
+  }
+}
+
+function getServerSoundSetupSnapshot(): "checking" {
+  return "checking";
+}
 import { ProjectScreen } from "@/components/daw/project-screen";
 
 const MixerPanel = dynamic(() => import("@/components/daw/mixer/mixer-panel").then((m) => m.MixerPanel), { ssr: false });
@@ -39,6 +71,11 @@ export default function Home() {
   const modal = useDAW((s) => s.ui.modal);
   const projectsScreen = useDAW((s) => s.ui.projectsScreen);
   const [libraryWidth, setLibraryWidth] = useState(250);
+  const setupStatus = useSyncExternalStore(
+    subscribeToSoundSetup,
+    getSoundSetupSnapshot,
+    getServerSoundSetupSnapshot,
+  );
 
   useShortcuts();
 
@@ -58,6 +95,21 @@ export default function Home() {
       window.removeEventListener("keydown", unlock);
     };
   }, []);
+
+  if (setupStatus === "checking") {
+    return <div className="flex h-screen items-center justify-center bg-[#101114] text-sm text-zinc-400">Preparing your studio…</div>;
+  }
+
+  if (setupStatus === "required") {
+    return (
+      <SoundLibrarySetup
+        onContinue={() => {
+          setupCompletedInMemory = true;
+          window.dispatchEvent(new Event(SOUND_SETUP_EVENT));
+        }}
+      />
+    );
+  }
 
   return (
     <div className="h-screen flex flex-col bg-[#1e1e1e] text-zinc-200 overflow-hidden select-none">
@@ -111,6 +163,10 @@ export default function Home() {
           <StatusBar />
           <CommandPalette />
 
+      {panels.keyboard && (
+        <div className="shrink-0 max-h-[64vh] overflow-y-auto overscroll-contain border-t border-black/80 bg-[#1c1c1e]">
+          <OnscreenKeyboard />
+        </div>
           {modal === "addTrack" && <AddTrackDialog />}
           {modal === "export" && <BounceModal />}
           {modal === "composer" && <ComposerModal />}

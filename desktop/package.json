@@ -1,0 +1,9 @@
+{
+  "name": "garageband-web-studio-desktop",
+  "version": "1.3.1",
+  "private": true,
+  "productName": "GarageBand Web Studio",
+  "description": "Local desktop edition of GarageBand Web Studio",
+  "main": "main.cjs",
+  "author": "Joshiego232 <120331516+Joshiego232@users.noreply.github.com>"
+}

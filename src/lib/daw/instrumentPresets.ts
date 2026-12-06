@@ -93,6 +93,10 @@ const ARTWORK_BY_ICON: Record<string, InstrumentArtworkKind> = {
  * A failed or omitted image always falls back to the inline instrument SVG.
  */
 export const INSTRUMENT_PREVIEW_IMAGES: Record<string, string> = {
+  "grand-piano": "/concert-grand-piano.svg",
+  "bright-piano": "/concert-grand-piano.svg",
+  "stage-epiano": "/nord-stage-keyboard.svg",
+};
   "string-ensemble": "/instrument-previews/Orchestral String Ensemble (Group).png",
   "string-ensemble-2": "/instrument-previews/Orchestral String Ensemble (Group).png",
   "tremolo-strings": "/instrument-previews/Orchestral String Ensemble (Group).png",

@@ -56,3 +56,8 @@ server.log
 /db/*.db
 /db/*.sqlite
 /db/*.sqlite3
+/prisma/*.db
+
+# desktop installer outputs
+/release/
+/desktop/standalone/

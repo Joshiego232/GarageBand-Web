@@ -427,11 +427,25 @@ function applyTrackAudioPlugins(tn: TrackNodes, track: Track) {
 
   const compressor = get("compressor");
   const compressorPluginEnabled = !!compressor?.enabled;
+  const keyboardCompression = clamp(track.params.keyboardCompression ?? 0, 0, 100) / 100;
+  const keyboardCompressionEnabled = keyboardCompression > 0;
+  const baseThreshold = compressorPluginEnabled
+    ? compressor?.params.threshold ?? -18
+    : -18;
+  const baseRatio = compressorPluginEnabled
+    ? compressor?.params.ratio ?? 2.5
+    : 2.5;
+  const compressionThreshold = keyboardCompressionEnabled
+    ? Math.max(-36, baseThreshold - keyboardCompression * 18)
+    : baseThreshold;
+  const compressionRatio = keyboardCompressionEnabled
+    ? Math.min(20, baseRatio + keyboardCompression * 7)
+    : baseRatio;
   setComp(
     tn.comp,
-    track.compressor || compressorPluginEnabled,
-    compressorPluginEnabled ? compressor?.params.threshold ?? -18 : -18,
-    compressorPluginEnabled ? compressor?.params.ratio ?? 2.5 : 2.5
+    track.compressor || compressorPluginEnabled || keyboardCompressionEnabled,
+    compressionThreshold,
+    compressionRatio
   );
 
   const highPass = get("high-pass");
@@ -484,6 +498,10 @@ function applyTrackAudioPlugins(tn: TrackNodes, track: Track) {
 
   const reverb = get("reverb");
   const delay = get("delay");
+  const keyboardReverbSend = clamp((track.params.reverb ?? 0) * 0.9, 0, 1);
+  tn.reverbSend.gain.value = reverb?.enabled
+    ? Math.min(keyboardReverbSend, clamp(reverb.params.amount ?? 0.28, 0, 1))
+    : keyboardReverbSend;
   const reverbSend = reverb
     ? (reverb.enabled ? clamp(reverb.params.amount ?? 0.28, 0, 1) : 0)
     : clamp((track.params.reverb ?? 0) * 0.9, 0, 1);

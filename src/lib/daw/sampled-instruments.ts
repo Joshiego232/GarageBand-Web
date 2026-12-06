@@ -2,6 +2,7 @@
 // credited SoundFont and sampled-kit libraries; no oscillator-only patches
 // are used for the expanded library.
 import {
+  CacheStorage,
   DrumMachine,
   ElectricPiano,
   SampleLoader,
@@ -9,6 +10,7 @@ import {
   SplendidGrandPiano,
   Soundfont,
 } from "smplr";
+import type { LoadProgress, SmplrPreset, StorageResponse } from "smplr";
 import type { Patch } from "./types";
 import type { VoiceHandle } from "./instruments";
 import {
@@ -30,7 +32,18 @@ type SampledPlayer = {
   output: { addInsert(node: AudioNode): void };
   setCC?: (controller: number, value: number) => void;
   getGroupNames?: () => string[];
+  loadProgress?: LoadProgress;
 };
+
+export interface SampledInstrumentStatus {
+  trackId: string;
+  patchId: string;
+  patchName: string;
+  state: "loading" | "ready" | "error";
+  loaded: number;
+  total: number;
+  message?: string;
+}
 
 type SampleEntry = {
   players: SampledPlayer[];
@@ -40,8 +53,148 @@ type SampleEntry = {
   tones: BiquadFilterNode[];
 };
 
+const sampledStatuses = new Map<string, SampledInstrumentStatus>();
+
+function publishSampledStatus(status: SampledInstrumentStatus): void {
+  sampledStatuses.set(status.trackId, status);
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent<SampledInstrumentStatus>(
+      "webband:sampled-instrument-status",
+      { detail: status },
+    ));
+  }
+}
+
+export function getSampledInstrumentStatus(
+  trackId: string,
+): SampledInstrumentStatus | undefined {
+  return sampledStatuses.get(trackId);
+}
+
+export function findMissingSampleBuffers(
+  preset: Pick<SmplrPreset, "groups">,
+  buffers: ReadonlyMap<string, AudioBuffer>,
+): string[] {
+  const required = new Set(
+    preset.groups.flatMap((group) => group.regions.map((region) => region.sample)),
+  );
+  return [...required].filter((name) => !buffers.has(name));
+}
+
 const loaders = new WeakMap<BaseAudioContext, SampleLoader>();
 const schedulers = new WeakMap<BaseAudioContext, ReturnType<typeof Scheduler>>();
+let persistentSampleStorage: ReturnType<typeof CacheStorage> | undefined;
+const SAMPLE_CACHE_NAME = "smplr";
+const persistentSampleCacheMisses = new Set<string>();
+const MAX_CONCURRENT_SAMPLE_FETCHES = 4;
+
+export function isPersistentSampleStorageAvailable(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.isSecureContext &&
+    typeof caches !== "undefined"
+  );
+}
+
+export function clearPersistentSampleCacheIssues(): void {
+  persistentSampleCacheMisses.clear();
+}
+
+export function getPersistentSampleCacheIssues(): string[] {
+  return [...persistentSampleCacheMisses];
+}
+let activeSampleFetches = 0;
+const waitingSampleFetches: Array<() => void> = [];
+
+function sampleStorageForSecureOrigin() {
+  // CacheStorage requires the browser Cache API, which is restricted to
+  // secure contexts. localhost and HTTPS-hosted deployments qualify.
+  if (!isPersistentSampleStorageAvailable()) {
+    return undefined;
+  }
+
+  try {
+    persistentSampleStorage ??= CacheStorage();
+    return persistentSampleStorage;
+  } catch (error) {
+    console.warn("Persistent sample cache is unavailable; using session memory only.", error);
+    return undefined;
+  }
+}
+
+const GREG_SULLIVAN_PAGES_BASE_URL =
+  "https://smpldsnds.github.io/sfzinstruments-greg-sullivan-e-pianos";
+const GREG_SULLIVAN_RAW_BASE_URL =
+  "https://raw.githubusercontent.com/smpldsnds/sfzinstruments-greg-sullivan-e-pianos/main";
+
+/**
+ * GitHub Pages can lag behind the source sample repository and occasionally
+ * return 404s for valid piano samples. Prefer the same file from the source
+ * repository's raw-content host, then keep Pages as a fallback.
+ */
+export function getSampleAssetUrlCandidates(url: string): string[] {
+  const pagesPrefix = `${GREG_SULLIVAN_PAGES_BASE_URL}/`;
+  if (!url.startsWith(pagesPrefix)) return [url];
+
+  const relativePath = url.slice(pagesPrefix.length);
+  return [`${GREG_SULLIVAN_RAW_BASE_URL}/${relativePath}`, url];
+}
+
+async function fetchSampleAsset(url: string): Promise<StorageResponse> {
+  // smplr requests the notes for an instrument concurrently. Keep a global
+  // cap so several tracks cannot flood the sample hosts with requests.
+  if (activeSampleFetches >= MAX_CONCURRENT_SAMPLE_FETCHES) {
+    await new Promise<void>((resolve) => waitingSampleFetches.push(resolve));
+  } else {
+    activeSampleFetches += 1;
+  }
+
+  try {
+    const storage = sampleStorageForSecureOrigin();
+    let lastError: unknown;
+
+    for (const candidateUrl of getSampleAssetUrlCandidates(url)) {
+      try {
+        const response = storage
+          ? await storage.fetch(candidateUrl)
+          : await fetch(candidateUrl);
+        if (response.status !== 200) {
+          lastError = new Error(
+            `Sample request failed with HTTP ${response.status}: ${candidateUrl}`,
+          );
+          continue;
+        }
+
+        // smplr's CacheStorage intentionally treats quota errors as best-effort.
+        // Verify the successful mirror URL really exists in persistent storage
+        // so first-run setup does not claim an offline-ready library too early.
+        if (storage) {
+          try {
+            const cache = await caches.open(SAMPLE_CACHE_NAME);
+            if (await cache.match(candidateUrl)) persistentSampleCacheMisses.delete(url);
+            else persistentSampleCacheMisses.add(url);
+          } catch {
+            persistentSampleCacheMisses.add(url);
+          }
+        }
+        return response;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+
+    const detail = lastError instanceof Error ? lastError.message : String(lastError);
+    throw new Error(`Sample request failed for ${url}. ${detail}`);
+  } finally {
+    // Hand the occupied slot directly to the next waiter. Do not decrement
+    // and re-increment here, which could briefly allow a fifth request in.
+    const nextWaiting = waitingSampleFetches.shift();
+    if (nextWaiting) nextWaiting();
+    else activeSampleFetches -= 1;
+  }
+}
+
+const limitedSampleStorage = { fetch: fetchSampleAsset };
 const players = new WeakMap<
   BaseAudioContext,
   Map<AudioNode, Map<string, SampleEntry>>
@@ -53,7 +206,23 @@ const PIANO_SAMPLE_NOTES = [
 function loaderFor(ctx: BaseAudioContext): SampleLoader {
   let loader = loaders.get(ctx);
   if (!loader) {
-    loader = SampleLoader(ctx);
+    loader = SampleLoader(ctx, { storage: limitedSampleStorage });
+    const originalLoad = loader.load.bind(loader) as (
+      preset: SmplrPreset,
+      options?: unknown,
+    ) => Promise<Map<string, AudioBuffer>>;
+    loader.load = (async (preset: SmplrPreset, options?: unknown) => {
+      const buffers = await originalLoad(preset, options);
+      const missing = findMissingSampleBuffers(preset, buffers);
+      if (missing.length) {
+        const examples = missing.slice(0, 5).join(", ");
+        const remainder = missing.length > 5 ? ` and ${missing.length - 5} more` : "";
+        throw new Error(
+          `Missing or undecodable sample assets (${missing.length}): ${examples}${remainder}`,
+        );
+      }
+      return buffers;
+    }) as SampleLoader["load"];
     loaders.set(ctx, loader);
   }
   return loader;
@@ -114,6 +283,16 @@ export function warmSampledPatch(
   }
 
   if (source.engine === "soundfont-worklet") {
+    if (!offline) {
+      publishSampledStatus({
+        trackId,
+        patchId: patch.id,
+        patchName: patch.name,
+        state: "loading",
+        loaded: 0,
+        total: 1,
+      });
+    }
     const entry: SampleEntry = existing ?? {
       players: [],
       ready: false,
@@ -127,9 +306,30 @@ export function warmSampledPatch(
     entry.readyPromise = prepareSoundFontPatch(ctx, dest, trackId, patch)
       .then(() => {
         entry.ready = true;
+        if (!offline) {
+          publishSampledStatus({
+            trackId,
+            patchId: patch.id,
+            patchName: patch.name,
+            state: "ready",
+            loaded: 1,
+            total: 1,
+          });
+        }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         entry.ready = true;
+        if (!offline) {
+          publishSampledStatus({
+            trackId,
+            patchId: patch.id,
+            patchName: patch.name,
+            state: "error",
+            loaded: 0,
+            total: 1,
+            message: error instanceof Error ? error.message : "SoundFont could not be loaded.",
+          });
+        }
       });
     return entry.readyPromise;
   }
@@ -137,6 +337,31 @@ export function warmSampledPatch(
   const loader = loaderFor(ctx);
   const scheduler = schedulerFor(ctx, offline);
   const playersForPatch: SampledPlayer[] = [];
+  const layerProgress = new Map<number, LoadProgress>();
+  const reportProgress = (layerIndex: number, progress: LoadProgress) => {
+    layerProgress.set(layerIndex, progress);
+    if (offline) return;
+    const loaded = [...layerProgress.values()].reduce((sum, item) => sum + item.loaded, 0);
+    const total = [...layerProgress.values()].reduce((sum, item) => sum + item.total, 0);
+    publishSampledStatus({
+      trackId,
+      patchId: patch.id,
+      patchName: patch.name,
+      state: "loading",
+      loaded,
+      total,
+    });
+  };
+  if (!offline) {
+    publishSampledStatus({
+      trackId,
+      patchId: patch.id,
+      patchName: patch.name,
+      state: "loading",
+      loaded: 0,
+      total: 0,
+    });
+  }
 
   switch (source.engine) {
     case "splendid-piano":
@@ -144,6 +369,8 @@ export function warmSampledPatch(
         destination: dest,
         loader,
         scheduler,
+        storage: limitedSampleStorage,
+        onLoadProgress: (progress) => reportProgress(0, progress),
         volume: 100,
         notesToLoad: {
           notes: PIANO_SAMPLE_NOTES,
@@ -158,6 +385,8 @@ export function warmSampledPatch(
         destination: dest,
         loader,
         scheduler,
+        storage: limitedSampleStorage,
+        onLoadProgress: (progress) => reportProgress(0, progress),
         volume: 96,
       }) as unknown as SampledPlayer);
       break;
@@ -167,6 +396,8 @@ export function warmSampledPatch(
         destination: dest,
         loader,
         scheduler,
+        storage: limitedSampleStorage,
+        onLoadProgress: (progress) => reportProgress(0, progress),
         volume: 96,
       }) as unknown as SampledPlayer);
       break;
@@ -183,6 +414,8 @@ export function warmSampledPatch(
           destination: dest,
           loader,
           scheduler,
+          storage: limitedSampleStorage,
+          onLoadProgress: (progress) => reportProgress(index, progress),
           volume: Math.round(96 * (index === 0 ? 1 : layer.gain)),
         }) as unknown as SampledPlayer);
       }
@@ -209,9 +442,34 @@ export function warmSampledPatch(
         entry.tones.push(tone);
       }
       entry.ready = true;
+      if (!offline) {
+        const loaded = [...layerProgress.values()].reduce((sum, item) => sum + item.loaded, 0);
+        const total = [...layerProgress.values()].reduce((sum, item) => sum + item.total, 0);
+        publishSampledStatus({
+          trackId,
+          patchId: patch.id,
+          patchName: patch.name,
+          state: "ready",
+          loaded: total || loaded,
+          total: total || loaded,
+        });
+      }
     })
     .catch((error: unknown) => {
       entry.failed = true;
+      if (!offline) {
+        const loaded = [...layerProgress.values()].reduce((sum, item) => sum + item.loaded, 0);
+        const total = [...layerProgress.values()].reduce((sum, item) => sum + item.total, 0);
+        publishSampledStatus({
+          trackId,
+          patchId: patch.id,
+          patchName: patch.name,
+          state: "error",
+          loaded,
+          total,
+          message: error instanceof Error ? error.message : "One or more instrument samples could not be loaded.",
+        });
+      }
       // Remove failed cache entries so a later Play/Preview attempt can retry.
       if (byPatch.get(patch.id) === entry) byPatch.delete(patch.id);
       console.error(
