@@ -24,6 +24,7 @@ import {
 import { applyMidiPlugins } from "./plugins";
 import { PedalboardProcessor } from "./pedalboard-engine";
 import { selectSamplerZone, shouldReleaseSamplerOnNoteOff } from "./sampler";
+import { normalizeReverbSend } from "./reverb-mix";
 import { useDAW } from "./store";
 import {
   tickToSec,
@@ -46,6 +47,7 @@ import { AutomationEngine, automationEngine, automationValueAt } from "./Automat
 
 const LOOKAHEAD_SEC = 0.18;
 const TICK_INTERVAL_MS = 40;
+const MASTER_OUTPUT_TRIM = 1.5;
 
 interface TrackNodes {
   input: GainNode;
@@ -63,6 +65,7 @@ interface TrackNodes {
   panner: StereoPannerNode;
   spatialPanner: PannerNode;
   output: GainNode;
+  reverbDry: GainNode;
   routingTarget: AudioNode;
   analyser: AnalyserNode;
   pedalboard: PedalboardProcessor;
@@ -83,7 +86,7 @@ interface AudioInputSession {
   stream: MediaStream;
   source: MediaStreamAudioSourceNode;
   monitorGain: GainNode;
-  captureNode: ScriptProcessorNode | null;
+  captureNode: AudioWorkletNode | ScriptProcessorNode | null;
   sink: GainNode | null;
   chunks: Float32Array[];
   sampleRate: number;
@@ -149,6 +152,36 @@ interface MasterNodes {
   click: GainNode;
 }
 
+const captureWorkletRegistrations = new WeakMap<BaseAudioContext, Promise<void>>();
+
+function registerCaptureWorklet(ctx: BaseAudioContext): Promise<void> {
+  const existing = captureWorkletRegistrations.get(ctx);
+  if (existing) return existing;
+
+  const workletContext = ctx as BaseAudioContext & {
+    audioWorklet?: { addModule(url: string): Promise<void> };
+  };
+  if (!workletContext.audioWorklet) return Promise.reject(new Error("AudioWorklet is unavailable"));
+
+  const source = `
+    class CaptureProcessor extends AudioWorkletProcessor {
+      process(inputs) {
+        const channel = inputs[0]?.[0];
+        if (channel && channel.length) {
+          const copy = new Float32Array(channel);
+          this.port.postMessage(copy.buffer, [copy.buffer]);
+        }
+        return true;
+      }
+    }
+    registerProcessor("garageband-capture", CaptureProcessor);
+  `;
+  const url = URL.createObjectURL(new Blob([source], { type: "application/javascript" }));
+  const registration = workletContext.audioWorklet.addModule(url).finally(() => URL.revokeObjectURL(url));
+  captureWorkletRegistrations.set(ctx, registration);
+  return registration;
+}
+
 interface ActiveVoice {
   handle: VoiceHandle;
   until: number; // ctx time when it can be pruned
@@ -194,6 +227,8 @@ function buildMaster(ctx: BaseAudioContext): MasterNodes {
   limiter.attack.value = 0.003;
   limiter.release.value = 0.25;
   const volume = ctx.createGain();
+  const outputTrim = ctx.createGain();
+  outputTrim.gain.value = MASTER_OUTPUT_TRIM;
   const filter = ctx.createBiquadFilter();
   filter.type = "lowpass";
   filter.frequency.value = 20000;
@@ -201,7 +236,7 @@ function buildMaster(ctx: BaseAudioContext): MasterNodes {
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 512;
 
-  input.connect(limiter).connect(volume).connect(filter).connect(panner).connect(analyser);
+  input.connect(volume).connect(outputTrim).connect(filter).connect(panner).connect(limiter).connect(analyser);
   analyser.connect(ctx.destination);
 
   const reverbConv = ctx.createConvolver();
@@ -268,6 +303,7 @@ function buildTrack(ctx: BaseAudioContext, master: MasterNodes): TrackNodes {
   spatialPanner.rolloffFactor = 0;
   const analyser = ctx.createAnalyser();
   const output = ctx.createGain();
+  const reverbDry = ctx.createGain();
   const pedalboard = new PedalboardProcessor(ctx);
   analyser.fftSize = 512;
   const reverbSend = ctx.createGain();
@@ -317,7 +353,7 @@ function buildTrack(ctx: BaseAudioContext, master: MasterNodes): TrackNodes {
     .connect(pedalboard.input);
   pedalboard.output.connect(output);
 
-  output.connect(master.input);
+  output.connect(reverbDry).connect(master.input);
 
   panner.connect(reverbSend).connect(master.reverbConv);
   panner.connect(delaySend).connect(master.delay);
@@ -332,7 +368,7 @@ function buildTrack(ctx: BaseAudioContext, master: MasterNodes): TrackNodes {
 
   return {
     input, eqLow, eqMid, eqHigh, deEsser, presence, highPass, comp, saturation,
-    gain, groupGain, muteGain, panner, spatialPanner, analyser, output, routingTarget: master.input, pedalboard,
+    gain, groupGain, muteGain, panner, spatialPanner, analyser, output, reverbDry, routingTarget: master.input, pedalboard,
     reverbSend, delaySend, chorusDelay, chorusSend,
     chorusLfo, chorusDepth, flangerDelay, flangerSend, flangerFeedback,
     flangerLfo, flangerDepth,
@@ -428,6 +464,7 @@ function applyTrackAudioPlugins(tn: TrackNodes, track: Track) {
 
   const saturation = get("saturation");
   const drive = saturation?.enabled ? Math.max(0, saturation.params.drive ?? 0.28) : 0;
+  tn.saturation.oversample = saturation?.enabled ? "4x" : "none";
   const curve = new Float32Array(1024);
   const amount = drive * 6;
   const normalizer = amount > 0 ? Math.tanh(amount) : 1;
@@ -465,6 +502,12 @@ function applyTrackAudioPlugins(tn: TrackNodes, track: Track) {
   tn.reverbSend.gain.value = reverb?.enabled
     ? Math.min(keyboardReverbSend, clamp(reverb.params.amount ?? 0.28, 0, 1))
     : keyboardReverbSend;
+  const reverbSend = reverb
+    ? (reverb.enabled ? clamp(reverb.params.amount ?? 0.28, 0, 1) : 0)
+    : clamp((track.params.reverb ?? 0) * 0.9, 0, 1);
+  const reverbGains = normalizeReverbSend(reverbSend);
+  tn.reverbSend.gain.value = reverbGains.send;
+  tn.reverbDry.gain.value = reverbGains.dry;
   tn.delaySend.gain.value = delay
     ? (delay.enabled ? clamp(delay.params.amount ?? 0.22, 0, 1) : 0)
     : clamp((track.params.delay ?? 0) * 0.9, 0, 1);
@@ -647,12 +690,22 @@ export class AudioEngine {
       automationEngine.bindParameter(track.id, "param:cutoff", tn.highPass.frequency);
       automationEngine.bindParameter(track.id, "param:resonance", tn.highPass.Q);
       automationEngine.bindParameter(track.id, "param:chorusDepth", tn.chorusDepth.gain);
-      automationEngine.bindParameter(track.id, "param:reverb", tn.reverbSend.gain);
+      automationEngine.bindParameter(track.id, "param:reverb", tn.reverbSend.gain, (value) =>
+        normalizeReverbSend(clamp(value * 0.9, 0, 1)).send
+      );
+      automationEngine.bindParameter(track.id, "param:reverb", tn.reverbDry.gain, (value) =>
+        normalizeReverbSend(clamp(value * 0.9, 0, 1)).dry
+      );
       automationEngine.bindParameter(track.id, "param:delay", tn.delaySend.gain);
       automationEngine.bindParameter(track.id, "eq:lowGain", tn.eqLow.gain);
       automationEngine.bindParameter(track.id, "eq:midGain", tn.eqMid.gain);
       automationEngine.bindParameter(track.id, "eq:highGain", tn.eqHigh.gain);
-      automationEngine.bindParameter(track.id, "send:reverb", tn.reverbSend.gain);
+      automationEngine.bindParameter(track.id, "send:reverb", tn.reverbSend.gain, (value) =>
+        normalizeReverbSend(clamp(value * 0.9, 0, 1)).send
+      );
+      automationEngine.bindParameter(track.id, "send:reverb", tn.reverbDry.gain, (value) =>
+        normalizeReverbSend(clamp(value * 0.9, 0, 1)).dry
+      );
       automationEngine.bindParameter(track.id, "send:delay", tn.delaySend.gain);
       const pedalboardSlot = activeAudioPlugin(track, "pedalboard");
       tn.pedalboard.sync(track.pedalboard ?? [], pedalboardSlot?.enabled === true);
@@ -704,8 +757,8 @@ export class AudioEngine {
       }
 
       if (nodes.routingTarget !== target) {
-        try { nodes.output.disconnect(); } catch { /* noop */ }
-        nodes.output.connect(target);
+        try { nodes.reverbDry.disconnect(); } catch { /* noop */ }
+        nodes.reverbDry.connect(target);
         nodes.routingTarget = target;
       }
     }
@@ -724,6 +777,7 @@ export class AudioEngine {
             tn.analyser.disconnect();
             tn.spatialPanner.disconnect();
             tn.output.disconnect();
+            tn.reverbDry.disconnect();
             tn.pedalboard.dispose();
             tn.reverbSend.disconnect();
             tn.delaySend.disconnect();
@@ -2200,20 +2254,47 @@ export class AudioEngine {
 
   private attachCaptureNode(trackId: string, session: AudioInputSession) {
     if (!this.ctx || session.captureNode) return;
-    const node = this.ctx.createScriptProcessor(4096, 1, 1);
-    session.chunks = [];
-    session.startCtxTime = this.ctx.currentTime;
-    node.onaudioprocess = (event) => {
-      session.chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
-    };
-    const sink = this.ctx.createGain();
-    sink.gain.value = 0;
-    session.source.connect(node);
-    node.connect(sink);
-    sink.connect(this.ctx.destination);
-    session.captureNode = node;
-    session.sink = sink;
-    this.audioInputs.set(trackId, session);
+    const ctx = this.ctx;
+    void registerCaptureWorklet(ctx).then(() => {
+      if (session.captureNode || this.ctx !== ctx) return;
+      const node = new AudioWorkletNode(ctx, "garageband-capture", {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [1],
+      });
+      node.port.onmessage = (event: MessageEvent<ArrayBuffer>) => {
+        if (event.data instanceof ArrayBuffer) {
+          session.chunks.push(new Float32Array(event.data));
+        }
+      };
+      const sink = ctx.createGain();
+      sink.gain.value = 0;
+      session.source.connect(node);
+      node.connect(sink);
+      sink.connect(ctx.destination);
+      session.captureNode = node;
+      session.sink = sink;
+      session.chunks = [];
+      session.startCtxTime = ctx.currentTime;
+      this.audioInputs.set(trackId, session);
+    }).catch(() => {
+      if (session.captureNode) return;
+      if (this.ctx !== ctx) return;
+      const node = ctx.createScriptProcessor(4096, 1, 1);
+      session.chunks = [];
+      session.startCtxTime = ctx.currentTime;
+      node.onaudioprocess = (event) => {
+        session.chunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+      };
+      const sink = ctx.createGain();
+      sink.gain.value = 0;
+      session.source.connect(node);
+      node.connect(sink);
+      sink.connect(ctx.destination);
+      session.captureNode = node;
+      session.sink = sink;
+      this.audioInputs.set(trackId, session);
+    });
   }
 
   finishAudioCapture(trackId: string): Omit<RecordedAudio, "trackId"> | null {
@@ -2372,7 +2453,14 @@ export class AudioEngine {
 
     const trackNodes = new Map<string, TrackNodes>();
     let done = 0;
+    let scheduledEvents = 0;
     const total = project.tracks.reduce((a, t) => a + Math.max(1, t.regions.length), 1);
+    const yieldDuringScheduling = async () => {
+      scheduledEvents++;
+      if (scheduledEvents % 512 !== 0) return;
+      options.signal?.throwIfAborted();
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    };
 
     const timeAt = (tick: number) => renderSeconds(startTick, tick) + 0.05;
 
@@ -2416,12 +2504,22 @@ export class AudioEngine {
       offlineAutomation.bindParameter(trackId, "param:cutoff", tn.highPass.frequency);
       offlineAutomation.bindParameter(trackId, "param:resonance", tn.highPass.Q);
       offlineAutomation.bindParameter(trackId, "param:chorusDepth", tn.chorusDepth.gain);
-      offlineAutomation.bindParameter(trackId, "param:reverb", tn.reverbSend.gain);
+      offlineAutomation.bindParameter(trackId, "param:reverb", tn.reverbSend.gain, (value) =>
+        normalizeReverbSend(clamp(value * 0.9, 0, 1)).send
+      );
+      offlineAutomation.bindParameter(trackId, "param:reverb", tn.reverbDry.gain, (value) =>
+        normalizeReverbSend(clamp(value * 0.9, 0, 1)).dry
+      );
       offlineAutomation.bindParameter(trackId, "param:delay", tn.delaySend.gain);
       offlineAutomation.bindParameter(trackId, "eq:lowGain", tn.eqLow.gain);
       offlineAutomation.bindParameter(trackId, "eq:midGain", tn.eqMid.gain);
       offlineAutomation.bindParameter(trackId, "eq:highGain", tn.eqHigh.gain);
-      offlineAutomation.bindParameter(trackId, "send:reverb", tn.reverbSend.gain);
+      offlineAutomation.bindParameter(trackId, "send:reverb", tn.reverbSend.gain, (value) =>
+        normalizeReverbSend(clamp(value * 0.9, 0, 1)).send
+      );
+      offlineAutomation.bindParameter(trackId, "send:reverb", tn.reverbDry.gain, (value) =>
+        normalizeReverbSend(clamp(value * 0.9, 0, 1)).dry
+      );
       offlineAutomation.bindParameter(trackId, "send:delay", tn.delaySend.gain);
       for (const binding of tn.pedalboard.getAutomationBindings(
         project.tracks.find((track) => track.id === trackId)?.pedalboard ?? [],
@@ -2469,8 +2567,8 @@ export class AudioEngine {
           if (busNodes && busNodes !== nodes) target = busNodes.input;
         }
       }
-      try { nodes.output.disconnect(); } catch { /* no previous route */ }
-      nodes.output.connect(target);
+      try { nodes.reverbDry.disconnect(); } catch { /* no previous route */ }
+      nodes.reverbDry.connect(target);
     }
 
     for (const track of project.tracks) {
@@ -2515,6 +2613,7 @@ export class AudioEngine {
               );
               // Match live playback: release sustained patches at MIDI note-off.
               voice.scheduleStop(noteStart + noteDuration);
+              await yieldDuringScheduling();
             }
           }
         } else if (playbackBufferId) {
@@ -2559,6 +2658,7 @@ export class AudioEngine {
               }
               src.connect(g).connect(tn.input);
               src.start(when, (region.sampleStart ?? 0) + elapsedSec * playbackRate, durSec * playbackRate + 0.02);
+              await yieldDuringScheduling();
             }
           }
         }
@@ -2572,7 +2672,7 @@ export class AudioEngine {
     onProgress?.(0.98);
     const channels: Float32Array[] = [];
     for (let c = 0; c < rendered.numberOfChannels; c++) {
-      channels.push(new Float32Array(rendered.getChannelData(c)));
+      channels.push(rendered.getChannelData(c));
     }
     onProgress?.(1);
     return { channels, sampleRate: sr };

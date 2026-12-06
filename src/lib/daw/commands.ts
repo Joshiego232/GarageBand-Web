@@ -10,8 +10,10 @@ import { PPQ, uid } from "./types";
 import { snapTicks, barTicks, projectLengthTicks, clamp } from "./utils";
 import { toast } from "sonner";
 import { exportSoundstageProject, importSoundstageProject } from "./soundstage-bridge";
-import { analyzeMidiNotesByBar } from "./ChordDetector";
+import { analyzeMidiNotesByTiming } from "./ChordDetector";
 import { importMidiFiles } from "./midi-import";
+import { saveSong } from "./saved-songs";
+import { saveCloudProjectIfSignedIn } from "./cloud-projects";
 
 export interface Command {
   id: string;
@@ -250,18 +252,22 @@ async function saveProject() {
   const st = useDAW.getState();
   const project = st.project;
   try {
-    const body = JSON.stringify({ id: project.id, name: project.name, data: JSON.stringify(project) });
-    const res = await fetch("/api/songs", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body,
-    });
-    if (!res.ok) throw new Error("save failed");
-    const json = await res.json();
-    useDAW.setState({ project: { ...project, id: json.id } });
-    toast.success(`Saved "${project.name}"`);
-  } catch {
-    toast.error("Could not save the project");
+    const savedSong = await saveSong(project);
+    useDAW.setState({ project: { ...project, id: savedSong.id } });
+    try {
+      const cloudSong = await saveCloudProjectIfSignedIn(savedSong.project);
+      toast.success(
+        cloudSong
+          ? `Saved "${project.name}" on this device and to your account`
+          : `Saved "${project.name}" on this device. Sign in to back it up to your account.`,
+      );
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Cloud storage unavailable";
+      toast.error(`Saved locally, but cloud sync failed: ${reason}`);
+    }
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "Browser storage unavailable";
+    toast.error(`Could not save the project: ${reason}`);
   }
 }
 
@@ -617,18 +623,16 @@ function handleStopRecording() {
   }
   if (notesByTrack.size) {
     const project = useDAW.getState().project;
-    const ticksPerBar = barTicks(project.timeSig);
     const extracted = [...recordedRegions.values()].flatMap((region) => {
       const regionNotes = region.notes.map((note) => ({
         pitch: note.pitch,
         start: note.start - result.startTick,
         length: note.length,
       }));
-      return analyzeMidiNotesByBar(
+      return analyzeMidiNotesByTiming(
         regionNotes,
         region.start,
         region.length,
-        ticksPerBar,
         { tonic: project.keyTonic, mode: project.keyMode },
       ).map((chord) => ({ ...chord, id: uid(), sourceRegionId: region.id }));
     });

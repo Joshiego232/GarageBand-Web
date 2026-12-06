@@ -19,6 +19,8 @@ try {
 
   const modules = [
     "src/lib/daw/types.ts",
+    "src/lib/daw/cloud-audio.ts",
+    "src/lib/daw/reverb-mix.ts",
     "src/lib/daw/DenoiseEngine.ts",
     "src/lib/daw/ChordDetector.ts",
     "src/lib/daw/pedalboard.ts",
@@ -83,6 +85,12 @@ try {
   );
   const { getRegionPlaybackBufferId, getRegionSourceBufferId } = await import(
     pathToFileURL(path.join(temp, "src/lib/daw/types.js")).href
+  );
+  const { decodeStoredBuffer, encodeStoredBuffer } = await import(
+    pathToFileURL(path.join(temp, "src/lib/daw/cloud-audio.js")).href
+  );
+  const { normalizeReverbSend } = await import(
+    pathToFileURL(path.join(temp, "src/lib/daw/reverb-mix.js")).href
   );
   const { getDenoiseCacheKey } = await import(
     pathToFileURL(path.join(temp, "src/lib/daw/DenoiseEngine.js")).href
@@ -155,6 +163,39 @@ try {
     }) === "clean-audio",
     "Enabled denoise should route playback to the cached processed buffer",
   );
+  const audioForSync = {
+    sampleRate: 48000,
+    name: "stereo recording",
+    channels: [
+      new Float32Array([0.25, -0.5, 1]),
+      new Float32Array([-1, 0.125, 0.75]),
+    ],
+  };
+  const restoredAudio = await decodeStoredBuffer(encodeStoredBuffer(audioForSync));
+  expect(
+    restoredAudio.sampleRate === audioForSync.sampleRate &&
+      restoredAudio.name === audioForSync.name &&
+      restoredAudio.channels.length === 2 &&
+      restoredAudio.channels[0][1] === -0.5 &&
+      restoredAudio.channels[1][2] === 0.75,
+    "Cloud audio serialization should preserve names, sample rates, and every channel",
+  );
+  await assert.rejects(
+    () => decodeStoredBuffer(new Blob(["invalid audio"])),
+    /invalid header/,
+    "Cloud audio deserialization should reject malformed files",
+  );
+  let previousWet = -1;
+  for (let send = 0; send <= 1; send += 0.1) {
+    const gains = normalizeReverbSend(send);
+    const wet = gains.send * 0.8;
+    expect(
+      Math.abs(gains.dry ** 2 + wet ** 2 - 1) < 1e-12,
+      "Reverb gain compensation should keep dry/wet power constant",
+    );
+    expect(wet >= previousWet, "Increasing the reverb send should not reduce the wet signal");
+    previousWet = wet;
+  }
   const denoiseKey = getDenoiseCacheKey("source-audio", { amount: 50, highPass: true });
   expect(
     denoiseKey === getDenoiseCacheKey("source-audio", { amount: 50, highPass: true }) &&
@@ -238,12 +279,74 @@ try {
     [57, 60, 64, 67].map((pitch) => chords.detectChord([pitch, pitch + 3, pitch + 7, pitch + 10])).find(Boolean),
   ].filter(Boolean));
   expect(keySuggestions.length === 2, "Key suggester should return two candidate scales");
-  const extractedChords = chords.analyzeMidiNotesByBar([
-    { pitch: 60, start: 0, length: 3000 },
-    { pitch: 64, start: 0, length: 800 },
-    { pitch: 67, start: 0, length: 800 },
-  ], 0, 3840, 3840);
-  expect(extractedChords[0]?.name === "C", "MIDI bar analysis did not extract a triad");
+  const extractedChords = chords.analyzeMidiNotesByTiming([
+    { pitch: 60, start: 0, length: 1200 },
+    { pitch: 64, start: 137, length: 720 },
+    { pitch: 67, start: 137, length: 720 },
+    { pitch: 71, start: 137, length: 720 },
+  ], 0, 2400);
+  expect(
+    extractedChords.length === 1 &&
+      extractedChords[0].name === "C" &&
+      extractedChords[0].start === 137 &&
+      extractedChords[0].length === 720 &&
+      extractedChords[0].notes.join(",") === "60,64,67",
+    "MIDI chord analysis should use simple chord names and exact note timing",
+  );
+  const arrangementChords = chords.analyzeMidiRegionsByTiming([
+    {
+      start: 100,
+      length: 1200,
+      notes: [
+        { pitch: 60, start: 0, length: 1200 },
+        { pitch: 64, start: 137, length: 720 },
+        { pitch: 67, start: 137, length: 720 },
+      ],
+      trackId: "piano",
+    },
+  ]);
+  expect(
+    arrangementChords[0]?.start === 237 && arrangementChords[0]?.length === 720,
+    "Arrangement chord timing should match simultaneous MIDI note timing",
+  );
+  const progressionChords = chords.analyzeMidiNotesByTiming([
+    { pitch: 60, start: 137, length: 480 },
+    { pitch: 64, start: 137, length: 480 },
+    { pitch: 67, start: 137, length: 480 },
+    { pitch: 57, start: 617, length: 480 },
+    { pitch: 60, start: 617, length: 480 },
+    { pitch: 64, start: 617, length: 480 },
+  ], 0, 1200);
+  expect(
+    progressionChords.length === 2 &&
+      progressionChords[0].name === "C" &&
+      progressionChords[0].start === 137 &&
+      progressionChords[0].length === 480 &&
+      progressionChords[1].name === "Am" &&
+      progressionChords[1].start === 617 &&
+      progressionChords[1].length === 480,
+    "Chord changes should begin and end at their exact MIDI note boundaries",
+  );
+  const loopedChords = chords.analyzeMidiRegionsByTiming([{
+    start: 0,
+    length: 2000,
+    looped: true,
+    coreLength: 1000,
+    notes: [
+      { pitch: 60, start: 0, length: 400 },
+      { pitch: 64, start: 0, length: 400 },
+      { pitch: 67, start: 0, length: 400 },
+    ],
+    trackId: "looped-piano",
+  }]);
+  expect(
+    loopedChords.length === 2 &&
+      loopedChords[0].start === 0 &&
+      loopedChords[0].length === 400 &&
+      loopedChords[1].start === 1000 &&
+      loopedChords[1].length === 400,
+    "Looped MIDI chord timing should not spill notes across loop boundaries",
+  );
   const analysisStart = performance.now();
   for (let iteration = 0; iteration < 1000; iteration += 1) {
     chords.detectChord([48, 55, 60, 64, 67, 71, 74]);
@@ -548,6 +651,52 @@ try {
       useDAW.getState().ui.trackSize === "L" &&
       useDAW.getState().ui.zoom === 88,
     "Screenset did not restore the saved workspace layout",
+  );
+
+  // Splitting at the playhead affects only the selected track.
+  useDAW.getState().addTrack({ type: "midi", name: "Split Selected Track" });
+  useDAW.getState().addTrack({ type: "midi", name: "Split Other Track" });
+  const splitSelectedTrack = useDAW.getState().project.tracks.find(
+    (track) => track.name === "Split Selected Track",
+  );
+  const splitOtherTrack = useDAW.getState().project.tracks.find(
+    (track) => track.name === "Split Other Track",
+  );
+  expect(!!splitSelectedTrack && !!splitOtherTrack, "Could not create split test tracks");
+  useDAW.getState().addRegion({
+    id: "split-selected-region",
+    trackId: splitSelectedTrack.id,
+    type: "midi",
+    name: "Selected Region",
+    start: 0,
+    length: 3840,
+  });
+  useDAW.getState().addRegion({
+    id: "split-other-region",
+    trackId: splitOtherTrack.id,
+    type: "midi",
+    name: "Other Region",
+    start: 0,
+    length: 3840,
+  });
+  useDAW.getState().selectTrack(splitSelectedTrack.id);
+  useDAW.getState().splitRegionsAt(1920);
+  project = useDAW.getState().project;
+  const splitSelectedRegions = project.tracks.find(
+    (track) => track.id === splitSelectedTrack.id,
+  )?.regions ?? [];
+  const splitOtherRegions = project.tracks.find(
+    (track) => track.id === splitOtherTrack.id,
+  )?.regions ?? [];
+  expect(
+    splitSelectedRegions.length === 2 &&
+      splitSelectedRegions[0].length === 1920 &&
+      splitSelectedRegions[1].start === 1920,
+    "Split at the playhead did not split the selected track's region",
+  );
+  expect(
+    splitOtherRegions.length === 1 && splitOtherRegions[0].length === 3840,
+    "Split at the playhead changed an unselected track",
   );
 
   // Verify Quick Swipe comping replaces aligned audio takes atomically.

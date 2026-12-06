@@ -6,6 +6,7 @@ export interface ChordResult {
   intervalVector: number[];
   quality: string;
   name: string;
+  color: string;
   confidence: number;
 }
 
@@ -28,25 +29,66 @@ interface ChordTemplate {
 }
 
 const TEMPLATES: ChordTemplate[] = [
+  { suffix: "maj13#11", intervals: [0, 2, 4, 6, 7, 9, 11], core: [0, 4, 7, 11] },
   { suffix: "maj13", intervals: [0, 2, 4, 5, 7, 9, 11], core: [0, 4, 11] },
+  { suffix: "maj9#11", intervals: [0, 2, 4, 6, 7, 11], core: [0, 4, 11] },
   { suffix: "m13", intervals: [0, 2, 3, 5, 7, 9, 10], core: [0, 3, 10] },
   { suffix: "13", intervals: [0, 2, 4, 5, 7, 9, 10], core: [0, 4, 10] },
   { suffix: "maj11", intervals: [0, 2, 4, 5, 7, 11], core: [0, 4, 11] },
   { suffix: "m11", intervals: [0, 2, 3, 5, 7, 10], core: [0, 3, 10] },
+  { suffix: "m9#11", intervals: [0, 2, 3, 6, 7, 10], core: [0, 3, 10] },
   { suffix: "11", intervals: [0, 2, 4, 5, 7, 10], core: [0, 4, 10] },
   { suffix: "maj9", intervals: [0, 2, 4, 7, 11], core: [0, 4, 11] },
+  { suffix: "mMaj9", intervals: [0, 2, 3, 7, 11], core: [0, 3, 11] },
   { suffix: "m9", intervals: [0, 2, 3, 7, 10], core: [0, 3, 10] },
+  { suffix: "13#11", intervals: [0, 2, 4, 6, 7, 9, 10], core: [0, 4, 10] },
+  { suffix: "13b9", intervals: [0, 1, 4, 7, 9, 10], core: [0, 4, 10] },
+  { suffix: "13#9", intervals: [0, 3, 4, 7, 9, 10], core: [0, 4, 10] },
+  { suffix: "13b5", intervals: [0, 2, 4, 6, 9, 10], core: [0, 4, 10] },
+  { suffix: "9#11", intervals: [0, 2, 4, 6, 7, 10], core: [0, 4, 10] },
+  { suffix: "9#5", intervals: [0, 2, 4, 8, 10], core: [0, 4, 10] },
+  { suffix: "9b5", intervals: [0, 2, 4, 6, 10], core: [0, 4, 10] },
   { suffix: "9", intervals: [0, 2, 4, 7, 10], core: [0, 4, 10] },
+  { suffix: "9sus4", intervals: [0, 2, 5, 7, 10], core: [0, 5, 10] },
+  { suffix: "13sus4", intervals: [0, 2, 5, 7, 9, 10], core: [0, 5, 10] },
+  { suffix: "7b9#11", intervals: [0, 1, 4, 6, 7, 10], core: [0, 4, 10] },
+  { suffix: "7#9#11", intervals: [0, 3, 4, 6, 7, 10], core: [0, 4, 10] },
+  { suffix: "7b9b13", intervals: [0, 1, 4, 7, 8, 10], core: [0, 4, 10] },
+  { suffix: "7#9b13", intervals: [0, 3, 4, 7, 8, 10], core: [0, 4, 10] },
+  { suffix: "7b9", intervals: [0, 1, 4, 7, 10], core: [0, 4, 10] },
+  { suffix: "7#9", intervals: [0, 3, 4, 7, 10], core: [0, 4, 10] },
+  { suffix: "7b13", intervals: [0, 4, 7, 8, 10], core: [0, 4, 10] },
+  { suffix: "7#11", intervals: [0, 4, 6, 7, 10], core: [0, 4, 10] },
+  { suffix: "7#5", intervals: [0, 4, 8, 10], core: [0, 4, 10] },
+  { suffix: "7b5", intervals: [0, 4, 6, 10], core: [0, 4, 10] },
+  { suffix: "7alt", intervals: [0, 1, 3, 4, 6, 8, 10], core: [0, 4, 10] },
+  { suffix: "7sus4b9", intervals: [0, 1, 5, 7, 10], core: [0, 5, 10] },
+  { suffix: "7sus4#9", intervals: [0, 3, 5, 7, 10], core: [0, 5, 10] },
+  { suffix: "7sus2", intervals: [0, 2, 7, 10], core: [0, 2, 10] },
   { suffix: "7sus4", intervals: [0, 5, 7, 10], core: [0, 5, 10] },
   { suffix: "mMaj7", intervals: [0, 3, 7, 11], core: [0, 3, 11] },
+  { suffix: "m9b5", intervals: [0, 2, 3, 6, 10], core: [0, 3, 6, 10] },
+  { suffix: "m7#5", intervals: [0, 3, 8, 10], core: [0, 3, 10] },
+  { suffix: "m7b6", intervals: [0, 3, 7, 8, 10], core: [0, 3, 10] },
   { suffix: "m7b5", intervals: [0, 3, 6, 10], core: [0, 3, 6, 10] },
+  { suffix: "dimMaj7", intervals: [0, 3, 6, 11], core: [0, 3, 6, 11] },
+  { suffix: "augMaj7", intervals: [0, 4, 8, 11], core: [0, 4, 8, 11] },
   { suffix: "dim7", intervals: [0, 3, 6, 9], core: [0, 3, 6, 9] },
+  { suffix: "maj7#5", intervals: [0, 4, 8, 11], core: [0, 4, 11] },
+  { suffix: "maj7#11", intervals: [0, 4, 6, 7, 11], core: [0, 4, 11] },
+  { suffix: "maj7b5", intervals: [0, 4, 6, 11], core: [0, 4, 11] },
   { suffix: "maj7", intervals: [0, 4, 7, 11], core: [0, 4, 11] },
   { suffix: "m7", intervals: [0, 3, 7, 10], core: [0, 3, 10] },
   { suffix: "7", intervals: [0, 4, 7, 10], core: [0, 4, 10] },
+  { suffix: "6/9", intervals: [0, 2, 4, 7, 9], core: [0, 4, 7] },
+  { suffix: "m6/9", intervals: [0, 2, 3, 7, 9], core: [0, 3, 7] },
   { suffix: "6", intervals: [0, 4, 7, 9], core: [0, 4, 7] },
   { suffix: "m6", intervals: [0, 3, 7, 9], core: [0, 3, 7] },
+  { suffix: "m(add11)", intervals: [0, 3, 5, 7], core: [0, 3, 7] },
+  { suffix: "m(add9)", intervals: [0, 2, 3, 7], core: [0, 3, 7] },
+  { suffix: "add11", intervals: [0, 4, 5, 7], core: [0, 4, 7] },
   { suffix: "add9", intervals: [0, 2, 4, 7], core: [0, 4, 7] },
+  { suffix: "quartal", intervals: [0, 5, 10], core: [0, 5, 10] },
   { suffix: "sus2", intervals: [0, 2, 7], core: [0, 2, 7] },
   { suffix: "sus4", intervals: [0, 5, 7], core: [0, 5, 7] },
   { suffix: "dim", intervals: [0, 3, 6], core: [0, 3, 6] },
@@ -56,8 +98,29 @@ const TEMPLATES: ChordTemplate[] = [
   { suffix: "", intervals: [0, 4, 7], core: [0, 4, 7] },
 ];
 
+interface ScoredChordTemplate extends ChordTemplate {
+  intervalMask: number;
+  coreMask: number;
+  extensionMask: number;
+}
+
+const SCORED_TEMPLATES: ScoredChordTemplate[] = TEMPLATES.map((template) => {
+  const intervalMask = template.intervals.reduce((mask, interval) => mask | (1 << interval), 0);
+  const coreMask = template.core.reduce((mask, interval) => mask | (1 << interval), 0);
+  return {
+    ...template,
+    intervalMask,
+    coreMask,
+    extensionMask: intervalMask & ~coreMask & ~(1 << 7),
+  };
+});
+
 const SHARP_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const FLAT_NAMES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+const CHORD_ROOT_COLORS = [
+  "#E57373", "#FF8A65", "#FFB74D", "#FFD54F", "#DCE775", "#AED581",
+  "#81C784", "#4DB6AC", "#4DD0E1", "#64B5F6", "#7986CB", "#BA68C8",
+];
 const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11];
 const MINOR_SCALE = [0, 2, 3, 5, 7, 8, 10];
 const mod12 = (value: number) => ((value % 12) + 12) % 12;
@@ -95,20 +158,32 @@ export function calculateIntervalVector(maskOrNotes: number | number[]): number[
   return vector;
 }
 
-function candidateScore(observed: number[], root: number, template: ChordTemplate): number {
-  let score = 0;
-  for (const interval of observed) {
-    score += template.intervals.includes(mod12(interval - root)) ? 5 : -4.5;
+function countBits(mask: number): number {
+  let count = 0;
+  while (mask) {
+    mask &= mask - 1;
+    count += 1;
   }
-  for (const core of template.core) {
-    if (!observed.includes(mod12(root + core))) score -= 2.7;
-  }
-  const matched = observed.filter((note) => template.intervals.includes(mod12(note - root))).length;
-  for (const interval of template.intervals) {
-    if (template.core.includes(interval) || interval === 7) continue;
-    if (!observed.includes(mod12(root + interval))) score -= 1.25;
-  }
+  return count;
+}
+
+function candidateScore(
+  observedMask: number,
+  observedCount: number,
+  template: ScoredChordTemplate,
+  keyScaleMask?: number,
+  rootInKey = false,
+): number {
+  const matched = countBits(observedMask & template.intervalMask);
+  let score = matched * 5 - (observedCount - matched) * 4.5;
+  score -= countBits(template.coreMask & ~observedMask) * 2.7;
+  score -= countBits(template.extensionMask & ~observedMask) * 1.25;
   score += matched * 0.12 + template.intervals.length * 0.16;
+  if (keyScaleMask !== undefined) {
+    const chordTonesInKey = countBits(template.intervalMask & keyScaleMask);
+    score += (rootInKey ? 0.35 : -0.35) +
+      chordTonesInKey / template.intervals.length * 0.3;
+  }
   return score;
 }
 
@@ -119,10 +194,29 @@ export function detectChord(notes: number[], key?: ChordKey): ChordResult | null
   const pitchClasses = [...new Set(valid.map(mod12))].sort((a, b) => a - b);
   if (pitchClasses.length < 2) return null;
 
-  let best: { root: number; template: ChordTemplate; score: number } | null = null;
+  const keyMask = key
+    ? pitchClassMask((key.mode === "major" ? MAJOR_SCALE : MINOR_SCALE).map((degree) => key.tonic + degree))
+    : undefined;
+  const observedMask = pitchClassMask(pitchClasses);
+  let best: { root: number; template: ScoredChordTemplate; score: number } | null = null;
   for (const root of pitchClasses) {
-    for (const template of TEMPLATES) {
-      const score = candidateScore(pitchClasses, root, template)
+    let relativeMask = 0;
+    let relativeKeyMask = 0;
+    for (let pitchClass = 0; pitchClass < 12; pitchClass += 1) {
+      if (observedMask & (1 << pitchClass)) relativeMask |= 1 << mod12(pitchClass - root);
+      if (keyMask !== undefined && keyMask & (1 << pitchClass)) {
+        relativeKeyMask |= 1 << mod12(pitchClass - root);
+      }
+    }
+    const rootInKey = keyMask !== undefined && (keyMask & (1 << root)) !== 0;
+    for (const template of SCORED_TEMPLATES) {
+      const score = candidateScore(
+        relativeMask,
+        pitchClasses.length,
+        template,
+        keyMask === undefined ? undefined : relativeKeyMask,
+        rootInKey,
+      )
         + (mod12(Math.min(...valid)) === root ? 0.55 : 0);
       if (!best || score > best.score) best = { root, template, score };
     }
@@ -146,6 +240,7 @@ export function detectChord(notes: number[], key?: ChordKey): ChordResult | null
     intervalVector: calculateIntervalVector(pitchClassMask(pitchClasses)),
     quality: best.template.suffix || "major",
     name,
+    color: CHORD_ROOT_COLORS[best.root],
     confidence,
   };
 }
@@ -188,23 +283,174 @@ export interface ExtractedChord {
   length: number;
   name: string;
   notes: number[];
+  color: string;
 }
 
-export function analyzeMidiNotesByBar(
+const BASIC_CHORDS = [
+  { suffix: "", intervals: [0, 4, 7] },
+  { suffix: "m", intervals: [0, 3, 7] },
+  { suffix: "dim", intervals: [0, 3, 6] },
+  { suffix: "aug", intervals: [0, 4, 8] },
+  { suffix: "sus2", intervals: [0, 2, 7] },
+  { suffix: "sus4", intervals: [0, 5, 7] },
+  { suffix: "5", intervals: [0, 7] },
+] as const;
+
+const CHORD_COLORS = [
+  "#E57373", "#FF8A65", "#FFB74D", "#FFD54F", "#DCE775", "#AED581",
+  "#81C784", "#4DB6AC", "#4DD0E1", "#64B5F6", "#7986CB", "#BA68C8",
+];
+
+function detectBasicChord(notes: number[], key?: ChordKey) {
+  const valid = notes
+    .filter((note) => Number.isFinite(note) && note >= 0 && note <= 127)
+    .map((note) => Math.round(note));
+  const pitchClasses = [...new Set(valid.map(mod12))];
+  if (pitchClasses.length < 2) return null;
+
+  let best: { root: number; suffix: string; intervals: readonly number[]; score: number } | null = null;
+  for (const root of pitchClasses) {
+    for (const chord of BASIC_CHORDS) {
+      const chordPitchClasses = chord.intervals.map((interval) => mod12(root + interval));
+      const matched = chordPitchClasses.filter((pitch) => pitchClasses.includes(pitch)).length;
+      if (matched !== chord.intervals.length) continue;
+      const extras = pitchClasses.length - matched;
+      const bassBonus = mod12(Math.min(...valid)) === root ? 0.55 : 0;
+      const rootInKey = key && (key.mode === "major" ? MAJOR_SCALE : MINOR_SCALE)
+        .some((degree) => mod12(key.tonic + degree) === root);
+      const score = matched * 5 - extras * 4.5 + bassBonus + (rootInKey ? 0.2 : 0);
+      if (!best || score > best.score) {
+        best = { root, suffix: chord.suffix, intervals: chord.intervals, score };
+      }
+    }
+  }
+  if (!best) return null;
+
+  const chordPitchClasses = new Set(best.intervals.map((interval) => mod12(best!.root + interval)));
+  const chordNotes = [...new Set(valid.filter((note) => chordPitchClasses.has(mod12(note))))].sort((a, b) => a - b);
+  const bassNote = chordNotes[0];
+  const rootName = formatPitchClass(best.root, key);
+  const name = `${rootName}${best.suffix}${
+    mod12(bassNote) !== best.root ? `/${formatPitchClass(bassNote, key)}` : ""
+  }`;
+  return { name, notes: chordNotes, color: CHORD_COLORS[best.root] };
+}
+
+interface ChordTimelineEvent {
+  starts: { id: number; pitch: number }[];
+  ends: number[];
+}
+
+function addChordEvent(events: Map<number, ChordTimelineEvent>, tick: number) {
+  let event = events.get(tick);
+  if (!event) {
+    event = { starts: [], ends: [] };
+    events.set(tick, event);
+  }
+  return event;
+}
+
+function extractTimedChordSegments(
+  events: Map<number, ChordTimelineEvent>,
+  key?: ChordKey,
+): ExtractedChord[] {
+  const ticks = [...events.keys()].sort((a, b) => a - b);
+  const active = new Map<number, number>();
+  const result: ExtractedChord[] = [];
+  for (let index = 0; index < ticks.length - 1; index += 1) {
+    const start = ticks[index];
+    const event = events.get(start)!;
+    for (const id of event.ends) active.delete(id);
+    for (const note of event.starts) active.set(note.id, note.pitch);
+
+    const end = ticks[index + 1];
+    if (end <= start) continue;
+    const chord = detectBasicChord([...active.values()], key);
+    if (!chord) continue;
+
+    const previous = result[result.length - 1];
+    const sameNotes = previous?.notes.length === chord.notes.length &&
+      previous.notes.every((pitch, index) => pitch === chord.notes[index]);
+    if (
+      previous &&
+      previous.start + previous.length === start &&
+      previous.name === chord.name &&
+      sameNotes
+    ) {
+      previous.length += end - start;
+    } else {
+      result.push({ start, length: end - start, ...chord });
+    }
+  }
+  return result;
+}
+
+export interface MidiChordAnalysisRegion {
+  start: number;
+  length: number;
+  notes?: { pitch: number; start: number; length: number }[];
+  muted?: boolean;
+  looped?: boolean;
+  coreLength?: number;
+  trackId: string;
+}
+
+export function analyzeMidiRegionsByTiming(
+  regions: MidiChordAnalysisRegion[],
+  key?: ChordKey,
+): ExtractedChord[] {
+  const events = new Map<number, ChordTimelineEvent>();
+  let noteId = 0;
+  for (const region of regions) {
+    if (region.muted || !region.notes?.length ||
+      !Number.isFinite(region.start) || !Number.isFinite(region.length) || region.length <= 0) continue;
+
+    const regionEnd = region.start + region.length;
+    const loopLength = region.looped && Number.isFinite(region.coreLength) && (region.coreLength ?? 0) > 0
+      ? Math.min(region.length, region.coreLength!)
+      : region.length;
+    for (let offset = 0; offset < region.length; offset += loopLength) {
+      for (const note of region.notes) {
+        if (!Number.isFinite(note.pitch) || !Number.isFinite(note.start) ||
+          !Number.isFinite(note.length) || note.length <= 0 || note.start >= loopLength) continue;
+        const noteStart = Math.max(0, note.start);
+        const start = region.start + offset + noteStart;
+        const end = Math.min(
+          regionEnd,
+          region.start + offset + loopLength,
+          region.start + offset + note.start + note.length,
+        );
+        if (end <= start) continue;
+        const pitch = Math.round(note.pitch);
+        if (pitch < 0 || pitch > 127) continue;
+        addChordEvent(events, start).starts.push({ id: noteId, pitch });
+        addChordEvent(events, end).ends.push(noteId);
+        noteId += 1;
+      }
+    }
+  }
+
+  return extractTimedChordSegments(events, key);
+}
+
+export function analyzeMidiNotesByTiming(
   notes: { pitch: number; start: number; length: number }[],
   regionStart: number,
   regionLength: number,
-  ticksPerBar: number,
   key?: ChordKey,
 ): ExtractedChord[] {
-  const result: ExtractedChord[] = [];
-  const barCount = Math.ceil(regionLength / ticksPerBar);
-  for (let bar = 0; bar < barCount; bar += 1) {
-    const start = bar * ticksPerBar;
-    const end = Math.min(regionLength, start + ticksPerBar);
-    const barNotes = notes.filter((note) => note.start < end && note.start + note.length > start);
-    const chord = detectChord(barNotes.map((note) => note.pitch), key);
-    if (chord) result.push({ start: regionStart + start, length: end - start, name: chord.name, notes: barNotes.map((note) => note.pitch) });
-  }
-  return result;
+  if (!Number.isFinite(regionStart) || !Number.isFinite(regionLength) || regionLength <= 0) return [];
+
+  const events = new Map<number, ChordTimelineEvent>();
+  notes.forEach((note, id) => {
+    if (!Number.isFinite(note.pitch) || !Number.isFinite(note.start) ||
+      !Number.isFinite(note.length) || note.length <= 0) return;
+    const start = Math.max(0, note.start);
+    const end = Math.min(regionLength, note.start + note.length);
+    if (end <= start) return;
+    addChordEvent(events, regionStart + start).starts.push({ id, pitch: Math.round(note.pitch) });
+    addChordEvent(events, regionStart + end).ends.push(id);
+  });
+
+  return extractTimedChordSegments(events, key);
 }
